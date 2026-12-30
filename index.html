@@ -1304,6 +1304,9 @@
                     const fish = item.fish;
                     const emblem = fishEmblems[fish.id] || { file: '', monogram: fish.name[0] };
                     
+                    const todIcons = { 'Утром': '🌅', 'Днём': '☀️', 'Вечером': '🌇', 'Ночью': '🌙' };
+                    const tIcon = todIcons[item.peakTime] || '☀️';
+
                     let reason = `стабильное давление и комфортный ветер`;
                     if (Math.abs(dayWeather.pressureDelta) <= 2) {
                         reason = `стабильное давление (${dayWeather.pressure} мм) и слабый ветер (${dayWeather.windSpeed} м/с) провоцируют выход рыбы`;
@@ -1328,7 +1331,7 @@
                             <div style="flex-grow: 1; font-size: 0.8rem;">
                                 <div style="display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 2px;">
                                     <span>${idx + 1}. ${fish.name}</span>
-                                    <span style="color: var(--success);">${item.peakTime} • ${item.peakVal}%</span>
+                                    <span style="color: var(--success);">${item.peakVal}% ${tIcon}</span>
                                 </div>
                                 <div style="color: var(--text-muted); font-size: 0.75rem; line-height: 1.3;">${reason}</div>
                             </div>
@@ -1414,7 +1417,27 @@
                     const biteE = calculateBite(fish, dayWeather, 'evening');
                     const biteN = calculateBite(fish, dayWeather, 'night');
 
-                    const act = Math.max(biteM, biteD, biteE, biteN);
+                    const maxPeak = Math.max(biteM, biteD, biteE, biteN);
+                    
+                    let act = maxPeak;
+                    let tIcon = '☀️';
+
+                    if (selectedDayIndex === 1) {
+                        const currentHour = new Date().getHours();
+                        let currentTod = 'day';
+                        if (currentHour >= 5 && currentHour <= 11) { currentTod = 'morning'; tIcon = '🌅'; }
+                        else if (currentHour >= 12 && currentHour <= 16) { currentTod = 'day'; tIcon = '☀️'; }
+                        else if (currentHour >= 17 && currentHour <= 21) { currentTod = 'evening'; tIcon = '🌇'; }
+                        else { currentTod = 'night'; tIcon = '🌙'; }
+
+                        act = calculateBite(fish, dayWeather, currentTod);
+                    } else {
+                        if (maxPeak === biteM) tIcon = '🌅';
+                        else if (maxPeak === biteD) tIcon = '☀️';
+                        else if (maxPeak === biteE) tIcon = '🌇';
+                        else tIcon = '🌙';
+                    }
+
                     const status = getActivityStatus(act);
                     
                     let typeBadge = fish.type === 'predator' ? '<span class="fish-badge badge-predator">Хищник</span>' : '<span class="fish-badge badge-peace">Мирная</span>';
@@ -1450,7 +1473,7 @@
                                 <div class="fish-info">
                                     <div class="fish-header">
                                         <div class="fish-name">${fish.name}</div>
-                                        <div style="font-weight: 700; color: ${status.color}; font-size: 0.85rem;">${act}% — ${status.text}</div>
+                                        <div style="font-weight: 700; color: ${status.color}; font-size: 0.85rem;">${act}% ${tIcon} — ${status.text}</div>
                                     </div>
                                     <div style="margin-bottom: 6px;">${typeBadge}</div>
                                     <div class="activity-container">
@@ -1459,10 +1482,10 @@
                                         </div>
                                     </div>
                                     <div class="tod-grid">
-                                        <div class="tod-item"><span class="tod-label">Утро</span><span class="tod-val" style="color:${biteM>=75?'var(--success)':biteM>=40?'var(--warning)':'var(--text-muted)'}">${biteM}%</span></div>
-                                        <div class="tod-item"><span class="tod-label">День</span><span class="tod-val" style="color:${biteD>=75?'var(--success)':biteD>=40?'var(--warning)':'var(--text-muted)'}">${biteD}%</span></div>
-                                        <div class="tod-item"><span class="tod-label">Вечер</span><span class="tod-val" style="color:${biteE>=75?'var(--success)':biteE>=40?'var(--warning)':'var(--text-muted)'}">${biteE}%</span></div>
-                                        <div class="tod-item"><span class="tod-label">Ночь</span><span class="tod-val" style="color:${biteN>=75?'var(--success)':biteN>=40?'var(--warning)':'var(--text-muted)'}">${biteN}%</span></div>
+                                        <div class="tod-item"><span class="tod-label">🌅 Утро</span><span class="tod-val" style="color:${biteM>=75?'var(--success)':biteM>=40?'var(--warning)':'var(--text-muted)'}">${biteM}%</span></div>
+                                        <div class="tod-item"><span class="tod-label">☀️ День</span><span class="tod-val" style="color:${biteD>=75?'var(--success)':biteD>=40?'var(--warning)':'var(--text-muted)'}">${biteD}%</span></div>
+                                        <div class="tod-item"><span class="tod-label">🌇 Вечер</span><span class="tod-val" style="color:${biteE>=75?'var(--success)':biteE>=40?'var(--warning)':'var(--text-muted)'}">${biteE}%</span></div>
+                                        <div class="tod-item"><span class="tod-label">🌙 Ночь</span><span class="tod-val" style="color:${biteN>=75?'var(--success)':biteN>=40?'var(--warning)':'var(--text-muted)'}">${biteN}%</span></div>
                                     </div>
                                     <div class="fish-details">
                                         <div>Лучшее время: <span>${bestTime}</span></div>
