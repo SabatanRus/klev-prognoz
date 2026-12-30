@@ -8,6 +8,8 @@
     <meta name="theme-color" content="#0f172a">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="leaflet.css"/>
     <style>
         :root {
             --bg-color: #0f172a;
@@ -62,29 +64,37 @@
             gap: 8px;
         }
 
-        .compass-btn {
-            width: 36px;
+        .compass-btn, .map-toggle-btn {
             height: 36px;
             background-color: var(--card-bg);
             border: 1px solid var(--border);
-            border-radius: 50%;
+            border-radius: 18px;
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
             color: var(--accent);
-            font-size: 1.1rem;
+            font-size: 0.9rem;
+            padding: 0 12px;
             transition: all 0.2s;
+            white-space: nowrap;
         }
 
-        .compass-btn:hover {
+        .compass-btn {
+            width: 36px;
+            padding: 0;
+            border-radius: 50%;
+            font-size: 1.1rem;
+        }
+
+        .compass-btn:hover, .map-toggle-btn:hover {
             background-color: var(--card-hover);
             border-color: var(--accent);
         }
 
         .search-container {
             position: relative;
-            margin-bottom: 12px;
+            margin-bottom: 8px;
         }
 
         .search-input {
@@ -131,6 +141,29 @@
 
         .suggestion-item:hover {
             background-color: var(--card-hover);
+        }
+
+        /* Map container */
+        .map-container {
+            display: none;
+            width: 100%;
+            height: 260px;
+            border-radius: 14px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+            position: relative;
+            z-index: 10;
+        }
+
+        .map-container.open {
+            display: block;
+        }
+
+        #leaflet-map {
+            width: 100%;
+            height: 100%;
+            background: #1e293b;
         }
 
         /* 5-day CSS Grid without horizontal scrolling */
@@ -342,21 +375,26 @@
             cursor: pointer;
         }
 
+        /* Filters panel without horizontal scrollbar */
         .filters {
             display: flex;
-            gap: 8px;
+            gap: 6px;
             margin-bottom: 16px;
             overflow-x: auto;
             padding-bottom: 4px;
+            scrollbar-width: none;
+        }
+        .filters::-webkit-scrollbar {
+            display: none;
         }
 
         .filter-btn {
             background-color: var(--card-bg);
             border: 1px solid var(--border);
             color: var(--text-muted);
-            padding: 6px 14px;
+            padding: 6px 12px;
             border-radius: 20px;
-            font-size: 0.85rem;
+            font-size: 0.8rem;
             cursor: pointer;
             white-space: nowrap;
             transition: all 0.2s;
@@ -513,6 +551,7 @@
 
         .badge-predator { background-color: rgba(239, 68, 68, 0.2); color: #f87171; }
         .badge-peace { background-color: rgba(34, 197, 94, 0.2); color: #4ade80; }
+        .badge-redbook { background-color: rgba(234, 179, 8, 0.2); color: #facc15; }
 
         .activity-container {
             margin-bottom: 6px;
@@ -532,6 +571,33 @@
             transition: width 0.5s ease;
         }
 
+        /* 4-column time of day forecast panel */
+        .tod-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 4px;
+            margin: 6px 0;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 6px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .tod-item {
+            display: flex;
+            flex-direction: column;
+            font-size: 0.68rem;
+        }
+
+        .tod-label {
+            color: var(--text-muted);
+            margin-bottom: 2px;
+        }
+
+        .tod-val {
+            font-weight: 700;
+        }
+
         .fish-details {
             display: grid;
             grid-template-columns: 1fr;
@@ -545,6 +611,16 @@
 
         .fish-details span {
             color: var(--text-main);
+        }
+
+        .redbook-warning {
+            font-size: 0.75rem;
+            color: #facc15;
+            background: rgba(234, 179, 8, 0.1);
+            padding: 4px 8px;
+            border-radius: 6px;
+            margin-top: 6px;
+            border-left: 2px solid #facc15;
         }
 
         /* Hook & Advice Box */
@@ -600,7 +676,28 @@
         .error-msg {
             color: var(--danger);
         }
-    </style>
+    .leaflet-control-attribution svg { display: none !important; }
+#leaflet-map .leaflet-tile-pane { filter: invert(92%) hue-rotate(195deg) saturate(140%) brightness(92%) contrast(105%); }
+</style>
+    <!-- Leaflet JS -->
+    <script src="leaflet.js">async function fetchWaterName(lat, lon) {
+  const inp = document.querySelector('input[type="text"]');
+  try {
+    const q = '[out:json][timeout:5];nwr(around:500,' + lat + ',' + lon + ')["name"][~"^(waterway|natural)$"~"^(river|water|stream)$"];out tags;';
+    const ov = await (await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q))).json();
+    if (ov.elements && ov.elements.length) {
+      const river = ov.elements.find(x => x.tags.waterway === 'river') || ov.elements[0];
+      if (inp && river.tags.name) { inp.value = river.tags.name + ' (' + lat.toFixed(2) + '°, ' + lon.toFixed(2) + '°)'; return; }
+    }
+  } catch(e) {}
+  try {
+    const d = await (await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + lat + '&lon=' + lon + '&zoom=14&accept-language=ru')).json();
+    const a = d.address || {};
+    const name = a.water || a.river || a.lake || d.name || a.suburb || a.town || a.village;
+    if (inp && name) inp.value = name + ' (' + lat.toFixed(2) + '°, ' + lon.toFixed(2) + '°)';
+  } catch(e) {}
+}
+</script>
 </head>
 <body>
 
@@ -617,9 +714,9 @@
         <div class="modal-card">
             <div class="modal-title">🧭 Источники и методика</div>
             <div class="modal-body">
-                <div>• <strong>Погода и барометр:</strong> метеомодель Open-Meteo (точные географические координаты, почасовой и суточный прогноз температуры, ветра и давления в мм рт. ст.).</div>
+                <div>• <strong>Погода и барометр:</strong> метеомодель Open-Meteo (точные географические координаты, почасовой и суточный прогноз температуры, ветра в м/с с направлениями, давления в мм рт. ст., облачности и времени светового дня).</div>
                 <div>• <strong>Лунный календарь:</strong> астрономический расчёт фазы Луны и процента освещённости диска для выбранной даты.</div>
-                <div>• <strong>Алгоритм клёва:</strong> комплексный анализ суточного барометрического тренда за 24 часа, сезонности, времени суток и видовых повадок рыб.</div>
+                <div>• <strong>Алгоритм клёва:</strong> комплексный анализ суточного барометрического тренда за 24 часа, сезонности, температуры воды, времени суток и видовых повадок рыб.</div>
             </div>
             <button class="modal-close" id="modal-close-btn">Понятно</button>
         </div>
@@ -628,6 +725,23 @@
     <div class="search-container">
         <input type="text" id="city-search" class="search-input" placeholder="Поиск города (например, Томск)..." autocomplete="off">
         <div id="suggestions" class="suggestions"></div>
+    </div>
+
+    <div style="margin-bottom: 12px;">
+        <button class="map-toggle-btn" id="map-toggle-btn">🗺️ Карта водоёмов</button>
+    </div>
+
+    <!-- Interactive Leaflet Map Container -->
+    <div class="map-container" id="map-container">
+        <div id="leaflet-map"></div>
+    </div>
+
+    <!-- 🏆 Best Fish Today Block -->
+    <div id="best-fish-today" class="chart-card" style="margin-bottom: 12px; display: none;">
+        <div class="chart-title" style="font-weight: 700; color: var(--accent); margin-bottom: 8px;">
+            <span>🏆 Лучший клёв дня</span>
+        </div>
+        <div id="best-fish-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
     </div>
 
     <!-- 5-day CSS Grid tabs (no scrolling) -->
@@ -665,482 +779,877 @@
             </div>
             <div class="weather-item">Ветер: <span id="w-wind">-- м/с</span></div>
             <div class="weather-item">Луна: <span id="w-moon">--</span></div>
+            <div class="weather-item" style="grid-column: span 2;">Солнце и вода: <span id="w-sun-water">--</span></div>
+            <div class="weather-item" style="grid-column: span 2;">Погода: <span id="w-clouds">--</span></div>
         </div>
     </div>
 
     <div class="filters">
-        <button class="filter-btn active" data-filter="all">Все виды</button>
+        <button class="filter-btn active" data-filter="all">Все (17)</button>
         <button class="filter-btn" data-filter="predator">Хищник</button>
         <button class="filter-btn" data-filter="peace">Мирная</button>
-    </div>
+        </div>
 
     <div class="fish-list" id="fish-list">
         <div class="loading" id="loading-status">Загрузка данных прогноза...</div>
     </div>
 
     <script>
-        const fishEmblems = {
-            pike: { file: 'img/pike.png', monogram: 'Щ', type: 'predator' },
-            perch: { file: 'img/perch.png', monogram: 'О', type: 'predator' },
-            zander: { file: 'img/zander.png', monogram: 'С', type: 'predator' },
-            roach: { file: 'img/roach.png', monogram: 'П', type: 'peace' },
-            bream: { file: 'img/bream.png', monogram: 'Л', type: 'peace' },
-            crucian: { file: 'img/crucian.png', monogram: 'Кр', type: 'peace' },
-            carp: { file: 'img/carp.png', monogram: 'Кп', type: 'peace' },
-            burbot: { file: 'img/burbot.png', monogram: 'Н', type: 'predator' }
-        };
+        try {
+            const fishEmblems = {
+                pike: { file: 'img/pike.png', monogram: 'Щ' },
+                perch: { file: 'img/perch.png', monogram: 'О' },
+                zander: { file: 'img/zander.png', monogram: 'С' },
+                roach: { file: 'img/roach.png', monogram: 'П' },
+                ide: { file: 'img/ide.png', monogram: 'Яз' },
+                bream: { file: 'img/bream.png', monogram: 'Л' },
+                crucian: { file: 'img/crucian.png', monogram: 'Кр' },
+                carp: { file: 'img/carp.png', monogram: 'Кп' },
+                burbot: { file: 'img/burbot.png', monogram: 'Н' },
+                dace: { file: 'img/dace.png', monogram: 'Ел' },
+                rotan: { file: 'img/rotan.png', monogram: 'Рт' },
+                minnow: { file: 'img/minnow.png', monogram: 'Гл' },
+                muksun: { file: 'img/muksun.png', monogram: 'Мк' },
+                taimen: { file: 'img/taimen.png', monogram: 'Тм' },
+                sterlet: { file: 'img/sterlet.png', monogram: 'Ст' },
+                sturgeon: { file: 'img/sturgeon.png', monogram: 'Ос' },
+                kostryuk: { file: 'img/kostryuk.png', monogram: 'Кс' }
+            };
 
-        const fishData = [
-            { id: 'pike', name: 'Щука', type: 'predator', baseActivity: { winter: 75, spring: 90, summer: 50, autumn: 85 }, depth: '1.5 - 4 м', bait: 'Жерлицы, балансир, крупная блесна', time: { winter: '09:00 – 11:30 и 15:00 – 17:00', spring: '07:00 – 10:00 и 16:00 – 19:00', summer: '05:00 – 08:00 и 19:00 – 21:00', autumn: '08:00 – 12:00 и 14:00 – 17:00' } },
-            { id: 'perch', name: 'Окунь', type: 'predator', baseActivity: { winter: 80, spring: 85, summer: 70, autumn: 90 }, depth: '1 - 3 м', bait: 'Мормышка с мотылем, блесна, балансир', time: { winter: 'Весь световой день (пик 10:00-14:00)', spring: '08:00 – 11:00 и 15:00 – 18:00', summer: '04:30 – 08:00 и 18:00 – 20:30', autumn: '09:00 – 15:00 (стабильно)' } },
-            { id: 'zander', name: 'Судак', type: 'predator', baseActivity: { winter: 65, spring: 70, summer: 80, autumn: 75 }, depth: '4 - 9 м', bait: 'Тяжелый балансир, виб, тюлька', time: { winter: 'Раннее утро и сумерки (16:00-18:00)', spring: '19:00 – 23:00 и 04:00 – 06:00', summer: '21:00 – 02:00 (ночной жор)', autumn: '15:00 – 19:00' } },
-            { id: 'roach', name: 'Плотва', type: 'peace', baseActivity: { winter: 70, spring: 85, summer: 80, autumn: 75 }, depth: '2 - 5 м', bait: 'Мормышка, тесто, опарыш, мотыль', time: { winter: '10:00 – 15:00 (с прикормом)', spring: '09:00 – 13:00 и 16:00 – 18:00', summer: '06:00 – 09:00 и 17:00 – 19:00', autumn: '10:00 – 14:00' } },
-            { id: 'bream', name: 'Лещ', type: 'peace', baseActivity: { winter: 50, spring: 80, summer: 85, autumn: 70 }, depth: '5 - 10 м', bait: 'Поплавочная удочка, мотыль, прикормка', time: { winter: '11:00 – 16:00 (на глубоких ямах)', spring: '08:00 – 12:00', summer: '20:00 – 03:00 (ночная рыбалка)', autumn: '09:00 – 14:00' } },
-            { id: 'crucian', name: 'Карась', type: 'peace', baseActivity: { winter: 10, spring: 60, summer: 95, autumn: 40 }, depth: '1 - 2.5 м', bait: 'Червь, опарыш, болтушка, кукуруза', time: { winter: 'Клёв практически отсутствует', spring: '10:00 – 16:00 (в тёплых окнах)', summer: '05:00 – 09:00 и 17:00 – 20:00', autumn: '11:00 – 14:00' } },
-            { id: 'carp', name: 'Карп', type: 'peace', baseActivity: { winter: 5, spring: 50, summer: 90, autumn: 50 }, depth: '2 - 4 м', bait: 'Бойлы, кукуруза, червь', time: { winter: 'Спит в ямах (не ловится)', spring: '12:00 – 17:00', summer: '04:00 – 08:00 и 18:00 – 22:00', autumn: '10:00 – 15:00' } },
-            { id: 'burbot', name: 'Налим', type: 'predator', baseActivity: { winter: 95, spring: 40, summer: 10, autumn: 85 }, depth: '3 - 7 м', bait: 'Стукалка, блесна с тюлькой, резка', time: { winter: 'Ночь и сумерки (18:00 – 04:00)', spring: '20:00 – 01:00', summer: 'Не активен (уходит в спячку)', autumn: '19:00 – 02:00' } }
-        ];
+            const fishData = [
+                { id: 'pike', name: 'Щука', type: 'predator', group: 'core', baseActivity: { winter: 75, spring: 90, summer: 50, autumn: 85 }, depth: '1.5 - 4 м', bait: 'Жерлицы, балансир, крупная блесна', time: { winter: '09:00 – 11:30 и 15:00 – 17:00', spring: '07:00 – 10:00 и 16:00 – 19:00', summer: '05:00 – 08:00 и 19:00 – 21:00', autumn: '08:00 – 12:00 и 14:00 – 17:00' } },
+                { id: 'perch', name: 'Окунь', type: 'predator', group: 'core', baseActivity: { winter: 80, spring: 85, summer: 70, autumn: 90 }, depth: '1 - 3 м', bait: 'Мормышка с мотылем, блесна, балансир', time: { winter: 'Весь световой день (пик 10:00-14:00)', spring: '08:00 – 11:00 и 15:00 – 18:00', summer: '04:30 – 08:00 и 18:00 – 20:30', autumn: '09:00 – 15:00 (стабильно)' } },
+                { id: 'zander', name: 'Судак', type: 'predator', group: 'core', baseActivity: { winter: 65, spring: 70, summer: 80, autumn: 75 }, depth: '4 - 9 м', bait: 'Тяжелый балансир, виб, тюлька', time: { winter: 'Раннее утро и сумерки (16:00-18:00)', spring: '19:00 – 23:00 и 04:00 – 06:00', summer: '21:00 – 02:00 (ночной жор)', autumn: '15:00 – 19:00' } },
+                { id: 'roach', name: 'Плотва', type: 'peace', group: 'core', baseActivity: { winter: 70, spring: 85, summer: 80, autumn: 75 }, depth: '2 - 5 м', bait: 'Мормышка, тесто, опарыш, мотыль', time: { winter: '10:00 – 15:00 (с прикормом)', spring: '09:00 – 13:00 и 16:00 – 18:00', summer: '06:00 – 09:00 и 17:00 – 19:00', autumn: '10:00 – 14:00' } },
+                { id: 'ide', name: 'Язь', type: 'peace', group: 'core', baseActivity: { winter: 35, spring: 88, summer: 82, autumn: 78 }, depth: '1.5 - 4 м', bait: 'Горох, кукуруза, майский жук, мотыль, мелкие вертушки и воблеры', time: { winter: '11:00 – 14:00 (вяло в оттепели)', spring: '06:00 – 10:00 и 17:00 – 21:00 (утренние и вечерние зорьки)', summer: '05:00 – 09:00 и 18:00 – 21:30', autumn: '09:00 – 15:00' } },
+                { id: 'bream', name: 'Лещ', type: 'peace', group: 'core', baseActivity: { winter: 50, spring: 80, summer: 85, autumn: 70 }, depth: '5 - 10 м', bait: 'Поплавочная удочка, мотыль, прикормка', time: { winter: '11:00 – 16:00 (на глубоких ямах)', spring: '08:00 – 12:00', summer: '20:00 – 03:00 (ночная рыбалка)', autumn: '09:00 – 14:00' } },
+                { id: 'crucian', name: 'Карась', type: 'peace', group: 'core', baseActivity: { winter: 10, spring: 60, summer: 95, autumn: 40 }, depth: '1 - 2.5 м', bait: 'Червь, опарыш, болтушка, кукуруза', time: { winter: 'Клёв практически отсутствует', spring: '10:00 – 16:00 (в тёплых окнах)', summer: '05:00 – 09:00 и 17:00 – 20:00', autumn: '11:00 – 14:00' } },
+                { id: 'carp', name: 'Карп', type: 'peace', group: 'core', baseActivity: { winter: 5, spring: 50, summer: 90, autumn: 50 }, depth: '2 - 4 м', bait: 'Бойлы, кукуруза, червь', time: { winter: 'Спит в ямах (не ловится)', spring: '12:00 – 17:00', summer: '04:00 – 08:00 и 18:00 – 22:00', autumn: '10:00 – 15:00' } },
+                { id: 'burbot', name: 'Налим', type: 'predator', group: 'core', baseActivity: { winter: 95, spring: 40, summer: 10, autumn: 85 }, depth: '3 - 7 м', bait: 'Стукалка, блесна с тюлькой, резка', time: { winter: 'Ночь и сумерки (18:00 – 04:00)', spring: '20:00 – 01:00', summer: 'Не активен (уходит в спячку)', autumn: '19:00 – 02:00' } },
 
-        let currentCity = { name: 'Томск', lat: 56.4977, lon: 84.9744 };
-        let weatherData = null;
-        let selectedDayIndex = 0;
-        let activeFilter = 'all';
+                { id: 'dace', name: 'Елец', type: 'peace', group: 'siberian', baseActivity: { winter: 65, spring: 85, summer: 80, autumn: 75 }, depth: '0.5 - 2 м', bait: 'Мормышка с мотылем, опарыш, ручейник', time: { winter: '10:00 – 14:00 на быстрых струях', spring: '09:00 – 15:00', summer: '06:00 – 10:00 и 16:00 – 19:00', autumn: '10:00 – 15:00' } },
+                { id: 'rotan', name: 'Ротан', type: 'predator', group: 'siberian', baseActivity: { winter: 85, spring: 80, summer: 75, autumn: 90 }, depth: '0.3 - 2 м', bait: 'Мормышка с кусочком сала, червь, мясо', time: { winter: 'Весь световой день по первому/последнему льду', spring: '08:00 – 17:00', summer: '05:00 – 21:00', autumn: '09:00 – 16:00' } },
+                { id: 'minnow', name: 'Гольян', type: 'peace', group: 'siberian', baseActivity: { winter: 40, spring: 80, summer: 90, autumn: 70 }, depth: '0.2 - 1 м', bait: 'Мелкий опарыш, тесто', time: { winter: 'Дневное время на мелководье', spring: '10:00 – 16:00', summer: '07:00 – 19:00', autumn: '10:00 – 15:00' } },
+                { id: 'muksun', name: 'Муксун', type: 'peace', group: 'siberian', redbook: '⚠️ Ограничение вылова / Правила рыболовства', baseActivity: { winter: 50, spring: 70, summer: 60, autumn: 75 }, depth: '3 - 8 м', bait: 'Специализированные мушки, мормышка', time: { winter: 'Утренние часы', spring: '08:00 – 12:00', summer: '06:00 – 10:00', autumn: '09:00 – 14:00' } },
+                { id: 'taimen', name: 'Таймень', type: 'predator', group: 'siberian', redbook: '📕 Красная книга — только поймал-отпусти', baseActivity: { winter: 30, spring: 75, summer: 60, autumn: 85 }, depth: '2 - 6 м', bait: 'Крупные воблеры, блесны, стримеры', time: { winter: 'Редко активен', spring: '07:00 – 11:00 и 17:00 – 20:00', summer: '04:00 – 07:00 и 20:00 – 22:00', autumn: '08:00 – 16:00' } },
+                { id: 'sterlet', name: 'Стерлядь', type: 'peace', group: 'siberian', redbook: '📕 Красная книга — вылов запрещён', baseActivity: { winter: 20, spring: 60, summer: 70, autumn: 50 }, depth: '4 - 10 м', bait: 'Червь, донные снасти (запрещено)', time: { winter: 'Спит в ямах', spring: '10:00 – 15:00', summer: '21:00 – 03:00', autumn: '11:00 – 16:00' } },
+                { id: 'sturgeon', name: 'Осётр сибирский', type: 'peace', group: 'siberian', redbook: '📕 Красная книга — вылов запрещён', baseActivity: { winter: 10, spring: 50, summer: 65, autumn: 45 }, depth: '5 - 15 м', bait: 'Донная снасть (запрещено)', time: { winter: 'Не активен', spring: '11:00 – 14:00', summer: '22:00 – 04:00', autumn: '12:00 – 15:00' } },
+                { id: 'kostryuk', name: 'Кострюк (молодь осетра)', type: 'peace', group: 'siberian', redbook: '📕 Красная книга — молодь осетра, запрещён', baseActivity: { winter: 10, spring: 50, summer: 65, autumn: 45 }, depth: '3 - 8 м', bait: 'Донная оснастка (запрещено)', time: { winter: 'Не активен', spring: '10:00 – 14:00', summer: '21:00 – 02:00', autumn: '11:00 – 15:00' } }
+            ];
 
-        function getSeason() {
-            const month = new Date().getMonth();
-            if (month === 11 || month === 0 || month === 1) return { key: 'winter', name: 'Зима' };
-            if (month >= 2 && month <= 4) return { key: 'spring', name: 'Весна' };
-            if (month >= 5 && month <= 7) return { key: 'summer', name: 'Лето' };
-            return { key: 'autumn', name: 'Осень' };
-        }
+            let currentCity = { name: 'Томск', lat: 56.4977, lon: 84.9744 };
+            let weatherData = null;
+            let selectedDayIndex = 1;
+            let activeFilter = 'all';
+            let mapInstance = null;
+            let mapMarker = null;
 
-        function getMoonPhase(dateObj) {
-            const refDate = new Date(2024, 0, 11);
-            const diffDays = (dateObj - refDate) / (1000 * 60 * 60 * 24);
-            const synodicMonth = 29.5305877057;
-            const phase = (diffDays % synodicMonth) / synodicMonth;
-            const normalized = phase < 0 ? phase + 1 : phase;
-            const illumination = Math.round((1 - Math.cos(normalized * 2 * Math.PI)) / 2 * 100);
-
-            let name, icon;
-            if (normalized < 0.03 || normalized > 0.97) { name = 'Новолуние'; icon = '🌑'; }
-            else if (normalized < 0.22) { name = 'Растущая серпом'; icon = '🌒'; }
-            else if (normalized < 0.28) { name = 'Первая четверь'; icon = '🌓'; }
-            else if (normalized < 0.47) { name = 'Растущая луна'; icon = '🌔'; }
-            else if (normalized < 0.53) { name = 'Полнолуние'; icon = '🌕'; }
-            else if (normalized < 0.72) { name = 'Убывающая луна'; icon = '🌖'; }
-            else if (normalized < 0.78) { name = 'Последняя четверь'; icon = '🌗'; }
-            else { name = 'Убывающий серп'; icon = '🌘'; }
-
-            return { name, icon, illumination };
-        }
-
-        async function searchCities(query) {
-            if (!query || query.length < 2) {
-                document.getElementById('suggestions').style.display = 'none';
-                return;
+            function getSeason() {
+                const month = new Date().getMonth();
+                if (month === 11 || month === 0 || month === 1) return { key: 'winter', name: 'Зима' };
+                if (month >= 2 && month <= 4) return { key: 'spring', name: 'Весна' };
+                if (month >= 5 && month <= 7) return { key: 'summer', name: 'Лето' };
+                return { key: 'autumn', name: 'Осень' };
             }
-            try {
-                const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=ru&format=json`);
-                const data = await res.json();
-                const container = document.getElementById('suggestions');
-                if (data.results && data.results.length > 0) {
-                    container.innerHTML = data.results.map(city => 
-                        `<div class="suggestion-item" data-lat="${city.latitude}" data-lon="${city.longitude}" data-name="${city.name}" data-admin="${city.admin1 || ''}">${city.name} <span style="color:var(--text-muted); font-size:0.8rem;">${city.admin1 || ''}</span></div>`
-                    ).join('');
-                    container.style.display = 'block';
-                } else {
-                    container.style.display = 'none';
+
+            function getMoonPhase(dateObj) {
+                const refDate = new Date(2024, 0, 11);
+                const diffDays = (dateObj - refDate) / (1000 * 60 * 60 * 24);
+                const synodicMonth = 29.5305877057;
+                const phase = (diffDays % synodicMonth) / synodicMonth;
+                const normalized = phase < 0 ? phase + 1 : phase;
+                const illumination = Math.round((1 - Math.cos(normalized * 2 * Math.PI)) / 2 * 100);
+
+                let name, icon;
+                if (normalized < 0.03 || normalized > 0.97) { name = 'Новолуние'; icon = '🌑'; }
+                else if (normalized < 0.22) { name = 'Растущая серпом'; icon = '🌒'; }
+                else if (normalized < 0.28) { name = 'Первая четверь'; icon = '🌓'; }
+                else if (normalized < 0.47) { name = 'Растущая луна'; icon = '🌔'; }
+                else if (normalized < 0.53) { name = 'Полнолуние'; icon = '🌕'; }
+                else if (normalized < 0.72) { name = 'Убывающая луна'; icon = '🌖'; }
+                else if (normalized < 0.78) { name = 'Последняя четверь'; icon = '🌗'; }
+                else { name = 'Убывающий серп'; icon = '🌘'; }
+
+                return { name, icon, illumination };
+            }
+
+            function getWindDir(deg) {
+                if (deg === null || deg === undefined || isNaN(deg)) return { name: '', arrow: '' };
+                const directions = [
+                    { name: 'С', arrow: '↓' },
+                    { name: 'СВ', arrow: '↙' },
+                    { name: 'В', arrow: '←' },
+                    { name: 'ЮВ', arrow: '↖' },
+                    { name: 'Ю', arrow: '↑' },
+                    { name: 'ЮЗ', arrow: '↗' },
+                    { name: 'З', arrow: '→' },
+                    { name: 'СЗ', arrow: '↘' }
+                ];
+                const idx = Math.round((((deg % 360) + 360) % 360) / 45) % 8;
+                return directions[idx];
+            }
+
+            // Initialize Leaflet Map with CartoDB Dark Tiles
+            function initMap() {
+                if (mapInstance) return;
+                try {
+                    mapInstance = L.map('leaflet-map', { attributionControl: false }).setView([currentCity.lat, currentCity.lon], 10);
+                    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }).addTo(mapInstance);
+
+                    mapMarker = L.circleMarker([currentCity.lat, currentCity.lon], { draggable: true }).addTo(mapInstance);
+
+                    mapMarker.on('dragend', function(e) {
+                        const pos = mapMarker.getLatLng();
+                        selectMapLocation(pos.lat, pos.lng);
+                    });
+
+                    mapInstance.on('click', function(e) {
+ fetchWaterName(e.latlng.lat, e.latlng.lng);
+                        mapMarker.setLatLng(e.latlng);
+                        selectMapLocation(e.latlng.lat, e.latlng.lng);
+                    });
+                } catch (err) {
+                    console.error("Map init error:", err);
                 }
-            } catch (e) {
-                console.error(e);
             }
-        }
 
-        async function fetchWeather(lat, lon) {
-            try {
-                const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,surface_pressure,wind_speed_10m,precipitation&daily=temperature_2m_max,temperature_2m_min,wind_speed_10m_max,precipitation_sum&hourly=surface_pressure&timezone=auto`;
-                const res = await fetch(url);
-                if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-                weatherData = await res.json();
+            function selectMapLocation(lat, lon) {
+                currentCity = {
+                    name: `Точка (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`,
+                    lat: lat,
+                    lon: lon
+                };
+                const sc = document.getElementById('city-search');
+                if (sc) sc.value = currentCity.name;
+                fetchWeather(lat, lon);
+            }
+
+            async function searchCities(query) {
+                if (!query || query.length < 2) {
+                    const sug = document.getElementById('suggestions');
+                    if (sug) sug.style.display = 'none';
+                    return;
+                }
+                try {
+                    const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=ru&format=json`);
+                    const data = await res.json();
+                    const container = document.getElementById('suggestions');
+                    if (!container) return;
+                    if (data.results && data.results.length > 0) {
+                        container.innerHTML = data.results.map(city => 
+                            `<div class="suggestion-item" data-lat="${city.latitude}" data-lon="${city.longitude}" data-name="${city.name}" data-admin="${city.admin1 || ''}">${city.name} <span style="color:var(--text-muted); font-size:0.8rem;">${city.admin1 || ''}</span></div>`
+                        ).join('');
+                        container.style.display = 'block';
+                    } else {
+                        container.style.display = 'none';
+                    }
+                } catch (e) {
+                    console.error(e);
+                }
+            }
+
+            async function fetchWeather(lat, lon) {
+                try {
+                    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,surface_pressure,wind_speed_10m,wind_direction_10m,precipitation&hourly=surface_pressure,cloud_cover&daily=temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_direction_10m_dominant,precipitation_sum,sunrise,sunset&wind_speed_unit=ms&timezone=auto&past_days=1&forecast_days=5`;
+                    const res = await fetch(url);
+                    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+                    weatherData = await res.json();
+                    
+                    selectedDayIndex = 1;
+                    renderDaysTabs();
+                    renderPressureChart();
+                    renderDay(selectedDayIndex);
+
+                    if (mapInstance) {
+                        mapInstance.setView([lat, lon], mapInstance.getZoom());
+                        if (mapMarker) mapMarker.setLatLng([lat, lon]);
+                    }
+                } catch (e) {
+                    console.error(e);
+                    const fl = document.getElementById('fish-list');
+                    if (fl) fl.innerHTML = `<div class="error-msg">Не удалось загрузить данные погоды.<br>Ошибка: ${e.message}</div>`;
+                }
+            }
+
+            function renderDaysTabs() {
+                if (!weatherData || !weatherData.daily) return;
+                const daysContainer = document.getElementById('days-tabs');
+                if (!daysContainer) return;
+                const dates = weatherData.daily.time;
+
+                const dayNames = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+                const monthNames = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+
+                let html = '';
+                for (let i = 1; i <= 5; i++) {
+                    if (i >= dates.length) break;
+                    const dateStr = dates[i];
+                    const d = new Date(dateStr);
+                    const dayName = i === 1 ? 'Сегодня' : i === 2 ? 'Завтра' : dayNames[d.getDay()];
+                    const formattedDate = `${d.getDate()} ${monthNames[d.getMonth()]}`;
+                    const activeClass = selectedDayIndex === i ? 'active' : '';
+
+                    html += `
+                        <div class="day-tab ${activeClass}" data-index="${i}">
+                            <div class="day-name">${dayName}</div>
+                            <div class="day-date">${formattedDate}</div>
+                        </div>
+                    `;
+                }
+                daysContainer.innerHTML = html;
+
+                document.querySelectorAll('.day-tab').forEach(tab => {
+                    tab.addEventListener('click', (e) => {
+                        selectedDayIndex = parseInt(e.currentTarget.dataset.index);
+                        renderDaysTabs();
+                        renderPressureChart();
+                        renderDay(selectedDayIndex);
+                    });
+                });
+            }
+
+            function renderPressureChart() {
+                if (!weatherData || !weatherData.hourly || !weatherData.hourly.surface_pressure) return;
                 
-                selectedDayIndex = 0;
+                const cc = document.getElementById('chart-card');
+                if (cc) cc.style.display = 'block';
+                const pressures = weatherData.hourly.surface_pressure;
+                
+                let dayPressures = [];
+                for (let i = 1; i <= 5; i++) {
+                    const idx = i * 24 + 12;
+                    if (idx < pressures.length) {
+                        dayPressures.push(Math.round(pressures[idx] * 0.750062));
+                    }
+                }
+
+                if (dayPressures.length === 0) return;
+
+                const minP = Math.min(...dayPressures);
+                const maxP = Math.max(...dayPressures);
+                const cr = document.getElementById('chart-range');
+                if (cr) cr.textContent = `${minP} – ${maxP} мм`;
+
+                const svg = document.getElementById('pressure-svg');
+                if (!svg) return;
+                const width = 300;
+                const height = 60;
+                const paddingX = 30;
+                const paddingY = 15;
+                const usableWidth = width - paddingX * 2;
+                const usableHeight = height - paddingY * 2;
+
+                const rangeP = maxP - minP || 1;
+
+                let points = [];
+                dayPressures.forEach((p, i) => {
+                    const dayIdx = i + 1;
+                    const x = paddingX + (i / (dayPressures.length - 1)) * usableWidth;
+                    const y = height - paddingY - ((p - minP) / rangeP) * usableHeight;
+                    points.push({ x, y, p, dayIdx });
+                });
+
+                let pathD = `M ${points[0].x} ${points[0].y}`;
+                for (let i = 1; i < points.length; i++) {
+                    pathD += ` L ${points[i].x} ${points[i].y}`;
+                }
+
+                let svgContent = `
+                    <path d="${pathD}" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                `;
+
+                points.forEach((pt) => {
+                    const active = selectedDayIndex === pt.dayIdx;
+                    const r = active ? 5 : 3.5;
+                    const fill = active ? '#f59e0b' : '#38bdf8';
+                    svgContent += `
+                        <circle cx="${pt.x}" cy="${pt.y}" r="${r}" fill="${fill}" stroke="#1e293b" stroke-width="2" style="cursor: pointer;" onclick="selectDayFromChart(${pt.dayIdx})"/>
+                        <text x="${pt.x}" y="${pt.y - 8}" fill="${active ? '#f59e0b' : '#94a3b8'}" font-size="9" font-weight="${active ? 'bold' : 'normal'}" text-anchor="middle">${pt.p}</text>
+                    `;
+                });
+
+                svg.innerHTML = svgContent;
+            }
+
+            window.selectDayFromChart = function(index) {
+                selectedDayIndex = index;
                 renderDaysTabs();
                 renderPressureChart();
-                updateUI();
-            } catch (e) {
-                console.error(e);
-                document.getElementById('fish-list').innerHTML = `<div class="error-msg">Не удалось загрузить данные погоды.<br>Ошибка: ${e.message}</div>`;
+                renderDay(selectedDayIndex);
+            };
+
+            function calculateBite(fish, weather, tod = 'day') {
+                const season = getSeason().key;
+                let base = fish.baseActivity[season];
+
+                if (fish.redbook && season === 'winter') {
+                    base -= 10;
+                }
+
+                if (fish.id === 'pike' || fish.id === 'perch' || fish.id === 'dace') {
+                    if (tod === 'morning') base += 18;
+                    else if (tod === 'day') base += 12;
+                    else if (tod === 'evening') base += 5;
+                    else if (tod === 'night') base -= 45;
+                } else if (fish.id === 'roach' || fish.id === 'minnow' || fish.id === 'ide') {
+                    if (tod === 'morning') base += 18;
+                    else if (tod === 'evening') base += 22;
+                    else if (tod === 'day') base += 10;
+                    else if (tod === 'night') base -= 50;
+                } else if (fish.id === 'rotan') {
+                    if (tod === 'day' || tod === 'morning') base += 25;
+                    else if (tod === 'evening') base += 10;
+                    else base -= 20;
+                } else if (fish.id === 'burbot' || fish.id === 'taimen') {
+                    if (tod === 'night') base += 30;
+                    else if (tod === 'evening') base += 20;
+                    else if (tod === 'morning') base -= 10;
+                    else base -= 50;
+                } else if (fish.id === 'zander' || fish.id === 'bream' || fish.id === 'muksun') {
+                    if (tod === 'evening') base += 22;
+                    else if (tod === 'night') base += 18;
+                    else if (tod === 'morning') base += 10;
+                    else if (tod === 'day') base -= 25;
+                } else if (fish.id === 'crucian' || fish.id === 'carp' || fish.id === 'sterlet' || fish.id === 'sturgeon' || fish.id === 'kostryuk') {
+                    if (season === 'winter') {
+                        base = 8;
+                    } else {
+                        if (tod === 'morning' || tod === 'evening') base += 20;
+                        else if (tod === 'day') base += 10;
+                        else base -= 30;
+                    }
+                }
+
+                if (weather) {
+                    if (Math.abs(weather.pressureDelta) <= 2) {
+                        base += 8;
+                    } else if (Math.abs(weather.pressureDelta) > 4) {
+                        base -= 22;
+                    }
+
+                    if (weather.windSpeed > 8) {
+                        base -= 15;
+                    }
+
+                    if (['Ю', 'ЮЗ', 'З'].includes(weather.windDirName)) {
+                        base += 6;
+                    } else if (['С', 'СВ', 'В'].includes(weather.windDirName)) {
+                        base -= 10;
+                    }
+
+                    if (season === 'winter' && weather.temp < -25) {
+                        base -= 18;
+                    }
+
+                    if (weather.moon.name === 'Полнолуние' || weather.moon.name === 'Новолуние') {
+                        if (fish.type === 'predator') base += 10;
+                    }
+                }
+
+                return Math.max(5, Math.min(100, Math.round(base)));
             }
-        }
 
-        function renderDaysTabs() {
-            if (!weatherData || !weatherData.daily) return;
-            const daysContainer = document.getElementById('days-tabs');
-            const dates = weatherData.daily.time;
+            function renderDay(dayIndex) {
+                if (!weatherData || !weatherData.daily) return;
+                selectedDayIndex = dayIndex;
 
-            const dayNames = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-            const monthNames = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+                const daily = weatherData.daily;
+                const dateStr = daily.time[dayIndex];
+                const dateObj = new Date(dateStr);
 
-            daysContainer.innerHTML = dates.slice(0, 5).map((dateStr, index) => {
-                const d = new Date(dateStr);
-                const dayName = index === 0 ? 'Сегодня' : index === 1 ? 'Завтра' : dayNames[d.getDay()];
-                const formattedDate = `${d.getDate()} ${monthNames[d.getMonth()]}`;
-                const activeClass = selectedDayIndex === index ? 'active' : '';
+                const tempMax = daily.temperature_2m_max[dayIndex];
+                const tempMin = daily.temperature_2m_min[dayIndex];
+                const avgTemp = Math.round((tempMax + tempMin) / 2 * 10) / 10;
+                
+                const windSpeedRaw = daily.wind_speed_10m_max[dayIndex];
+                const windSpeed = typeof windSpeedRaw === 'number' ? Math.round(windSpeedRaw * 10) / 10 : 3.0;
+                const windDirDeg = daily.wind_direction_10m_dominant[dayIndex];
+                const windDir = getWindDir(windDirDeg);
 
-                return `
-                    <div class="day-tab ${activeClass}" data-index="${index}">
-                        <div class="day-name">${dayName}</div>
-                        <div class="day-date">${formattedDate}</div>
-                    </div>
-                `;
-            }).join('');
+                // Sunrise & Sunset
+                let sunriseStr = '--:--';
+                let sunsetStr = '--:--';
+                if (daily.sunrise && daily.sunrise[dayIndex]) {
+                    sunriseStr = daily.sunrise[dayIndex].split('T')[1] || '--:--';
+                }
+                if (daily.sunset && daily.sunset[dayIndex]) {
+                    sunsetStr = daily.sunset[dayIndex].split('T')[1] || '--:--';
+                }
 
-            document.querySelectorAll('.day-tab').forEach(tab => {
-                tab.addEventListener('click', (e) => {
-                    selectedDayIndex = parseInt(e.currentTarget.dataset.index);
-                    renderDaysTabs();
-                    updateUI();
+                // Cloud cover & Weather text (Fixed duplicate word bug)
+                let cloudCover = 50;
+                if (weatherData.hourly && weatherData.hourly.cloud_cover) {
+                    const ccArr = weatherData.hourly.cloud_cover;
+                    const idx = dayIndex * 24 + 12;
+                    if (idx < ccArr.length) cloudCover = ccArr[idx];
+                }
+
+                let weatherText = 'Ясно';
+                if (cloudCover > 80) weatherText = `Пасмурно (${cloudCover}%)`;
+                else if (cloudCover >= 40) weatherText = `Облачно с прояснениями (${cloudCover}%)`;
+                else if (cloudCover >= 15) weatherText = `Малооблачно (${cloudCover}%)`;
+                else weatherText = `Ясно (${cloudCover}%)`;
+
+                let waterTempText = avgTemp < 0 ? '~0 °C (ледостав)' : `${Math.max(1, Math.round(avgTemp * 0.4 + 4))} °C`;
+
+                let pressureMm = 760;
+                let pressureDelta = 0;
+                if (weatherData.hourly && weatherData.hourly.surface_pressure) {
+                    const pressures = weatherData.hourly.surface_pressure;
+                    const targetHourIdx = dayIndex * 24 + 12;
+                    const idx = Math.min(targetHourIdx, pressures.length - 1);
+                    const pressureHpa = pressures[idx];
+                    pressureMm = Math.round(pressureHpa * 0.750062);
+
+                    const prevIdx = Math.max(0, idx - 24);
+                    const prevPressureHpa = pressures[prevIdx];
+                    const prevPressureMm = prevPressureHpa * 0.750062;
+                    pressureDelta = Math.round((pressureHpa * 0.750062 - prevPressureMm) * 10) / 10;
+                }
+
+                const moon = getMoonPhase(dateObj);
+
+                const ct = document.getElementById('curr-temp');
+                if (ct) ct.textContent = `${avgTemp > 0 ? '+' : ''}${avgTemp}°C`;
+                const wp = document.getElementById('w-pressure');
+                if (wp) wp.textContent = `${pressureMm} мм рт. ст.`;
+
+                const trendEl = document.getElementById('w-trend');
+                if (trendEl) {
+                    if (Math.abs(pressureDelta) <= 2) {
+                        trendEl.textContent = `→ Стабильное (${pressureDelta > 0 ? '+' : ''}${pressureDelta})`;
+                        trendEl.style.color = 'var(--success)';
+                    } else if (pressureDelta > 2) {
+                        trendEl.textContent = `↗ Рост (+${pressureDelta})`;
+                        trendEl.style.color = 'var(--warning)';
+                    } else {
+                        trendEl.textContent = `↘ Падение (${pressureDelta})`;
+                        trendEl.style.color = 'var(--danger)';
+                    }
+                }
+
+                const ww = document.getElementById('w-wind');
+                if (ww) ww.textContent = `${windSpeed} м/с, ${windDir.name} ${windDir.arrow}`;
+                const wm = document.getElementById('w-moon');
+                if (wm) wm.textContent = `${moon.icon} ${moon.name} (${moon.illumination}%)`;
+
+                const wsw = document.getElementById('w-sun-water');
+                if (wsw) wsw.textContent = `Восход ${sunriseStr} • Закат ${sunsetStr} | Вода: ${waterTempText}`;
+
+                const wcl = document.getElementById('w-clouds');
+                if (wcl) wcl.textContent = weatherText;
+
+                const lc = document.getElementById('loc-coords');
+                if (lc) lc.textContent = `${currentCity.lat.toFixed(2)}° с.ш., ${currentCity.lon.toFixed(2)}° в.д.`;
+                const lt = document.getElementById('loc-title');
+                if (lt) lt.textContent = currentCity.name;
+
+                const dayWeather = {
+                    temp: avgTemp,
+                    pressure: pressureMm,
+                    pressureDelta: pressureDelta,
+                    windSpeed: windSpeed,
+                    windDirName: windDir.name,
+                    moon: moon
+                };
+
+                renderBestFishToday(dayWeather);
+                renderFishList(dayWeather);
+            }
+
+            function renderBestFishToday(dayWeather) {
+                const season = getSeason();
+                const container = document.getElementById('best-fish-today');
+                const listContainer = document.getElementById('best-fish-list');
+                if (!container || !listContainer) return;
+
+                const allowedFish = fishData.filter(fish => {
+                    if (!fish.redbook) return true;
+                    if (fish.id === 'muksun') return true;
+                    return false;
+                });
+
+                const evaluated = allowedFish.map(fish => {
+                    const biteM = calculateBite(fish, dayWeather, 'morning');
+                    const biteD = calculateBite(fish, dayWeather, 'day');
+                    const biteE = calculateBite(fish, dayWeather, 'evening');
+                    const biteN = calculateBite(fish, dayWeather, 'night');
+
+                    const times = [
+                        { name: 'Утром', val: biteM },
+                        { name: 'Днём', val: biteD },
+                        { name: 'Вечером', val: biteE },
+                        { name: 'Ночью', val: biteN }
+                    ];
+                    times.sort((a, b) => b.val - a.val);
+                    const peak = times[0];
+
+                    return {
+                        fish,
+                        peakVal: peak.val,
+                        peakTime: peak.name
+                    };
+                });
+
+                evaluated.sort((a, b) => b.peakVal - a.peakVal);
+                const top3 = evaluated.slice(0, 3);
+
+                if (top3.length === 0) {
+                    container.style.display = 'none';
+                    return;
+                }
+
+                container.style.display = 'block';
+                listContainer.innerHTML = top3.map((item, idx) => {
+                    const fish = item.fish;
+                    const emblem = fishEmblems[fish.id] || { file: '', monogram: fish.name[0] };
+                    
+                    let reason = `стабильное давление и комфортный ветер`;
+                    if (Math.abs(dayWeather.pressureDelta) <= 2) {
+                        reason = `стабильное давление (${dayWeather.pressure} мм) и слабый ветер (${dayWeather.windSpeed} м/с) провоцируют выход рыбы`;
+                    } else if (dayWeather.pressureDelta > 2) {
+                        reason = `растущее давление (+${dayWeather.pressureDelta} мм) заставляет хищника активно кормиться у бровок`;
+                    } else {
+                        reason = `падение давления компенсируется хорошим прогревом и активностью в точке`;
+                    }
+
+                    if (fish.type === 'predator') {
+                        reason = `${fish.name} (${item.peakVal}%): ${reason} на бровках.`;
+                    } else {
+                        reason = `${fish.name} (${item.peakVal}%): ${reason} на прикормленных точках.`;
+                    }
+
+                    return `
+                        <div style="display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.03); padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border);">
+                            <div class="fish-emblem" style="width: 56px; height: 32px; border-radius: 6px;">
+                                <img src="${emblem.file}" alt="${fish.name}" onerror="handleImgError(this)">
+                                <div class="monogram-fallback" style="font-size:0.7rem;">${emblem.monogram}</div>
+                            </div>
+                            <div style="flex-grow: 1; font-size: 0.8rem;">
+                                <div style="display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 2px;">
+                                    <span>${idx + 1}. ${fish.name}</span>
+                                    <span style="color: var(--success);">${item.peakTime} • ${item.peakVal}%</span>
+                                </div>
+                                <div style="color: var(--text-muted); font-size: 0.75rem; line-height: 1.3;">${reason}</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            function getActivityStatus(percent) {
+                if (percent >= 75) return { text: 'ЖОР 🔥', color: 'var(--success)' };
+                if (percent >= 40) return { text: 'СРЕДНЕ ⚡', color: 'var(--warning)' };
+                return { text: 'ПЛОХО 💤', color: 'var(--danger)' };
+            }
+
+            function generateAdvice(fish, weather) {
+                let adviceList = [];
+
+                if (fish.redbook) {
+                    adviceList.push(`⚠️ ${fish.redbook}`);
+                }
+
+                if (weather.windSpeed > 8) {
+                    adviceList.push(`💨 Сильный ветер (${weather.windSpeed} м/с, ${weather.windDirName}): ищите тихие заливы, закоряженные участки или утяжеляйте оснастку.`);
+                } else if (['С', 'СВ', 'В'].includes(weather.windDirName)) {
+                    adviceList.push(`🌬 Ветер ${weather.windSpeed} м/с (${weather.windDirName}) — холодный румбический, клёв может быть капризным, держитесь укрытых бровок.`);
+                } else {
+                    adviceList.push(`🌬 Ветер ${weather.windSpeed} м/с (${weather.windDirName}) — благоприятное направление, способствующее активности рыбы.`);
+                }
+
+                if (Math.abs(weather.pressureDelta) <= 2) {
+                    adviceList.push(`⚖ Давление стабильное (${weather.pressure} мм, суточный перепад ${weather.pressureDelta > 0 ? '+' : ''}${weather.pressureDelta}): отличные условия для клёва.`);
+                } else if (weather.pressureDelta > 2) {
+                    adviceList.push(`📈 Давление растет (+${weather.pressureDelta} мм): рыба активна у бровок.`);
+                } else {
+                    adviceList.push(`📉 Давление падает (${weather.pressureDelta} мм): делайте проводку плавной, рыба у дна.`);
+                }
+
+                if (fish.id === 'pike') {
+                    adviceList.push(`🎯 Для щуки используйте крупные балансиры или живца на жерлицах.`);
+                } else if (fish.id === 'perch') {
+                    adviceList.push(`🎯 Окунь отзывчив на активную игру блесной с докормом.`);
+                } else if (fish.id === 'zander') {
+                    adviceList.push(`🎯 Ищите глубокие бровки и используйте тяжелые вибы.`);
+                } else if (fish.id === 'roach' || fish.id === 'bream' || fish.id === 'dace' || fish.id === 'ide') {
+                    adviceList.push(`🎯 Для язя эффективны насадки растительного и животного происхождения (горох, кукуруза, червь, майский жук) на утренней и вечерней зорьках.`);
+                } else if (fish.id === 'rotan') {
+                    adviceList.push(`🎯 Ротан отлично берёт на мормышку с кусочком сала или мяса.`);
+                } else if (fish.id === 'burbot' || fish.id === 'taimen') {
+                    adviceList.push(`🎯 Активен в сумерках и ночью. Используйте тяжелые донные снасти.`);
+                } else {
+                    adviceList.push(`🎯 Для вида (${fish.name}) учитывайте сезонные ограничения и деликатные снасти.`);
+                }
+
+                return adviceList.join('<br>• ');
+            }
+
+            window.handleImgError = function(img) {
+                img.style.display = 'none';
+                const fallback = img.nextElementSibling;
+                if (fallback) fallback.style.display = 'block';
+            };
+
+            function renderFishList(dayWeather) {
+                const season = getSeason();
+                const cs = document.getElementById('current-season');
+                if (cs) cs.textContent = season.name;
+
+                const filtered = fishData.filter(fish => {
+                    if (activeFilter === 'core') return fish.group === 'core';
+                    if (activeFilter === 'siberian') return fish.group === 'siberian';
+                    if (activeFilter === 'predator') return fish.type === 'predator';
+                    if (activeFilter === 'peace') return fish.type === 'peace';
+                    if (activeFilter === 'redbook') return !!fish.redbook;
+                    return true; // 'all'
+                });
+
+                const container = document.getElementById('fish-list');
+                if (!container) return;
+
+                container.innerHTML = filtered.map(fish => {
+                    const biteM = calculateBite(fish, dayWeather, 'morning');
+                    const biteD = calculateBite(fish, dayWeather, 'day');
+                    const biteE = calculateBite(fish, dayWeather, 'evening');
+                    const biteN = calculateBite(fish, dayWeather, 'night');
+
+                    const act = Math.max(biteM, biteD, biteE, biteN);
+                    const status = getActivityStatus(act);
+                    
+                    let typeBadge = fish.type === 'predator' ? '<span class="fish-badge badge-predator">Хищник</span>' : '<span class="fish-badge badge-peace">Мирная</span>';
+                    if (fish.redbook) {
+                        typeBadge += ' <span class="fish-badge badge-redbook">Охраняемый вид</span>';
+                    }
+
+                    const bestTime = fish.time[season.key];
+                    
+                    const emblem = fishEmblems[fish.id] || { file: '', monogram: fish.name[0] };
+                    const emblemClass = fish.type === 'predator' ? 'emblem-predator' : 'emblem-peace';
+                    
+                    let animClass = 'status-bad';
+                    let bubblesHtml = '';
+                    if (act >= 75) {
+                        animClass = 'status-jor';
+                        bubblesHtml = '<div class="bubble" style="width:5px; height:5px; left:20%; bottom:10%;"></div><div class="bubble" style="width:4px; height:4px; left:65%; bottom:15%; animation-delay: 0.7s;"></div><div class="bubble" style="width:6px; height:6px; left:40%; bottom:5%; animation-delay: 1.3s;"></div>';
+                    } else if (act >= 40) {
+                        animClass = 'status-medium';
+                    }
+
+                    const adviceText = generateAdvice(fish, dayWeather);
+                    const redbookNotice = fish.redbook ? `<div class="redbook-warning">${fish.redbook}</div>` : '';
+
+                    return `
+                        <div class="fish-card">
+                            <div class="fish-card-top">
+                                <div class="fish-emblem ${emblemClass} ${animClass}">
+                                    <img src="${emblem.file}" alt="${fish.name}" onerror="handleImgError(this)">
+                                    <div class="monogram-fallback">${emblem.monogram}</div>
+                                    ${bubblesHtml}
+                                </div>
+                                <div class="fish-info">
+                                    <div class="fish-header">
+                                        <div class="fish-name">${fish.name}</div>
+                                        <div style="font-weight: 700; color: ${status.color}; font-size: 0.85rem;">${act}% — ${status.text}</div>
+                                    </div>
+                                    <div style="margin-bottom: 6px;">${typeBadge}</div>
+                                    <div class="activity-container">
+                                        <div class="activity-bar-bg">
+                                            <div class="activity-bar-fill" style="width: ${act}%; background-color: ${status.color};"></div>
+                                        </div>
+                                    </div>
+                                    <div class="tod-grid">
+                                        <div class="tod-item"><span class="tod-label">Утро</span><span class="tod-val" style="color:${biteM>=75?'var(--success)':biteM>=40?'var(--warning)':'var(--text-muted)'}">${biteM}%</span></div>
+                                        <div class="tod-item"><span class="tod-label">День</span><span class="tod-val" style="color:${biteD>=75?'var(--success)':biteD>=40?'var(--warning)':'var(--text-muted)'}">${biteD}%</span></div>
+                                        <div class="tod-item"><span class="tod-label">Вечер</span><span class="tod-val" style="color:${biteE>=75?'var(--success)':biteE>=40?'var(--warning)':'var(--text-muted)'}">${biteE}%</span></div>
+                                        <div class="tod-item"><span class="tod-label">Ночь</span><span class="tod-val" style="color:${biteN>=75?'var(--success)':biteN>=40?'var(--warning)':'var(--text-muted)'}">${biteN}%</span></div>
+                                    </div>
+                                    <div class="fish-details">
+                                        <div>Лучшее время: <span>${bestTime}</span></div>
+                                        <div>Глубина: <span>${fish.depth}</span> | Наживка: <span>${fish.bait}</span></div>
+                                    </div>
+                                    ${redbookNotice}
+                                </div>
+                            </div>
+                            <div class="advice-section">
+                                <button class="advice-btn" onclick="toggleAdvice('${fish.id}')">
+                                    🪝 Совет дня под прогноз
+                                </button>
+                                <div class="advice-content" id="advice-${fish.id}">
+                                    • ${adviceText}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            window.toggleAdvice = function(fishId) {
+                const el = document.getElementById(`advice-${fishId}`);
+                if (el) {
+                    el.classList.toggle('open');
+                }
+            };
+
+            // Map toggle with invalidateSize fix
+            const mapToggleBtn = document.getElementById('map-toggle-btn');
+            const mapContainer = document.getElementById('map-container');
+            if (mapToggleBtn && mapContainer) {
+                mapToggleBtn.addEventListener('click', () => {
+                    mapContainer.classList.toggle('open');
+                    if (mapContainer.classList.contains('open')) {
+                        setTimeout(() => {
+                            initMap();
+                            if (mapInstance) mapInstance.invalidateSize();
+                        }, 150);
+                    }
+                });
+            }
+
+            // Tooltip interaction for Pressure trend
+            const tooltipBtn = document.getElementById('info-tooltip-btn');
+            const tooltipBox = document.getElementById('pressure-tooltip');
+
+            if (tooltipBtn && tooltipBox) {
+                tooltipBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    tooltipBox.classList.toggle('show');
+                });
+            }
+
+            document.addEventListener('click', () => {
+                if (tooltipBox) tooltipBox.classList.remove('show');
+            });
+
+            // Sources modal interaction
+            const compassBtn = document.getElementById('compass-btn');
+            const sourcesModal = document.getElementById('sources-modal');
+            const modalCloseBtn = document.getElementById('modal-close-btn');
+
+            if (compassBtn && sourcesModal) {
+                compassBtn.addEventListener('click', () => {
+                    sourcesModal.classList.add('show');
+                });
+            }
+
+            if (modalCloseBtn && sourcesModal) {
+                modalCloseBtn.addEventListener('click', () => {
+                    sourcesModal.classList.remove('show');
+                });
+            }
+
+            if (sourcesModal) {
+                sourcesModal.addEventListener('click', (e) => {
+                    if (e.target === sourcesModal) {
+                        sourcesModal.classList.remove('show');
+                    }
+                });
+            }
+
+            // Event Listeners
+            const searchInput = document.getElementById('city-search');
+            let searchTimeout;
+
+            if (searchInput) {
+                searchInput.addEventListener('input', (e) => {
+                    clearTimeout(searchTimeout);
+                    searchTimeout = setTimeout(() => searchCities(e.target.value), 300);
+                });
+            }
+
+            const sugBox = document.getElementById('suggestions');
+            if (sugBox) {
+                sugBox.addEventListener('click', (e) => {
+                    const item = e.target.closest('.suggestion-item');
+                    if (!item) return;
+                    currentCity = {
+                        name: item.dataset.name,
+                        lat: parseFloat(item.dataset.lat),
+                        lon: parseFloat(item.dataset.lon)
+                    };
+                    if (searchInput) searchInput.value = currentCity.name;
+                    sugBox.style.display = 'none';
+                    fetchWeather(currentCity.lat, currentCity.lon);
+                });
+            }
+
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.search-container')) {
+                    if (sugBox) sugBox.style.display = 'none';
+                }
+            });
+
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                    e.target.classList.add('active');
+                    activeFilter = e.target.dataset.filter;
+                    renderDay(selectedDayIndex);
                 });
             });
-        }
 
-        function renderPressureChart() {
-            if (!weatherData || !weatherData.hourly || !weatherData.hourly.surface_pressure) return;
-            
-            document.getElementById('chart-card').style.display = 'block';
-            const pressures = weatherData.hourly.surface_pressure;
-            
-            // Extract midday pressure (index 12, 36, 60, 84, 108) for each of the 5 days
-            let dayPressures = [];
-            for (let i = 0; i < 5; i++) {
-                const idx = i * 24 + 12;
-                if (idx < pressures.length) {
-                    dayPressures.push(Math.round(pressures[idx] * 0.750062));
-                }
-            }
-
-            if (dayPressures.length === 0) return;
-
-            const minP = Math.min(...dayPressures);
-            const maxP = Math.max(...dayPressures);
-            document.getElementById('chart-range').textContent = `${minP} – ${maxP} мм`;
-
-            const svg = document.getElementById('pressure-svg');
-            const width = 300;
-            const height = 60;
-            const paddingX = 30;
-            const paddingY = 15;
-            const usableWidth = width - paddingX * 2;
-            const usableHeight = height - paddingY * 2;
-
-            const rangeP = maxP - minP || 1;
-
-            let points = [];
-            dayPressures.forEach((p, i) => {
-                const x = paddingX + (i / (dayPressures.length - 1)) * usableWidth;
-                const y = height - paddingY - ((p - minP) / rangeP) * usableHeight;
-                points.push({ x, y, p });
-            });
-
-            let pathD = `M ${points[0].x} ${points[0].y}`;
-            for (let i = 1; i < points.length; i++) {
-                pathD += ` L ${points[i].x} ${points[i].y}`;
-            }
-
-            let svgContent = `
-                <path d="${pathD}" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-            `;
-
-            points.forEach((pt, i) => {
-                const active = selectedDayIndex === i;
-                const r = active ? 5 : 3.5;
-                const fill = active ? '#f59e0b' : '#38bdf8';
-                svgContent += `
-                    <circle cx="${pt.x}" cy="${pt.y}" r="${r}" fill="${fill}" stroke="#1e293b" stroke-width="2" style="cursor: pointer;" onclick="selectDayFromChart(${i})"/>
-                    <text x="${pt.x}" y="${pt.y - 8}" fill="${active ? '#f59e0b' : '#94a3b8'}" font-size="9" font-weight="${active ? 'bold' : 'normal'}" text-anchor="middle">${pt.p}</text>
-                `;
-            });
-
-            svg.innerHTML = svgContent;
-        }
-
-        function selectDayFromChart(index) {
-            selectedDayIndex = index;
-            renderDaysTabs();
-            updateUI();
-        }
-
-        function updateUI() {
-            if (!weatherData) return;
-            document.getElementById('loc-title').textContent = currentCity.name;
-            document.getElementById('loc-coords').textContent = `${currentCity.lat.toFixed(2)}° с.ш., ${currentCity.lon.toFixed(2)}° в.д.`;
-
-            const daily = weatherData.daily;
-            const dateStr = daily.time[selectedDayIndex];
-            const dateObj = new Date(dateStr);
-
-            const tempMax = daily.temperature_2m_max[selectedDayIndex];
-            const tempMin = daily.temperature_2m_min[selectedDayIndex];
-            const avgTemp = Math.round((tempMax + tempMin) / 2 * 10) / 10;
-            const wind = daily.wind_speed_10m_max[selectedDayIndex];
-
-            let pressureMm = 760;
-            let pressureDiff = 0;
-            if (weatherData.hourly && weatherData.hourly.surface_pressure) {
-                const pressures = weatherData.hourly.surface_pressure;
-                const targetHourIdx = selectedDayIndex * 24 + 12;
-                const idx = Math.min(targetHourIdx, pressures.length - 1);
-                const pressureHpa = pressures[idx];
-                pressureMm = Math.round(pressureHpa * 0.750062);
-
-                if (idx >= 24) {
-                    const prevPressure = pressures[idx - 24];
-                    pressureDiff = Math.round((pressureHpa - prevPressure) * 0.750062 * 10) / 10;
-                }
-            }
-
-            const moon = getMoonPhase(dateObj);
-
-            document.getElementById('curr-temp').textContent = `${avgTemp > 0 ? '+' : ''}${avgTemp}°C`;
-            document.getElementById('w-pressure').textContent = `${pressureMm} мм рт. ст.`;
-
-            const trendEl = document.getElementById('w-trend');
-            if (pressureDiff > 2) {
-                trendEl.textContent = `↗ Рост (+${pressureDiff})`;
-                trendEl.style.color = 'var(--warning)';
-            } else if (pressureDiff < -2) {
-                trendEl.textContent = `↘ Падение (${pressureDiff})`;
-                trendEl.style.color = 'var(--danger)';
-            } else {
-                trendEl.textContent = '→ Стабильное';
-                trendEl.style.color = 'var(--success)';
-            }
-
-            document.getElementById('w-wind').textContent = `${wind} м/с`;
-            document.getElementById('w-moon').textContent = `${moon.icon} ${moon.name} (${moon.illumination}%)`;
-
-            renderPressureChart();
-            renderFishList({ pressureMm, pressureDiff, wind, avgTemp, moon });
-        }
-
-        function calculateActivity(fish, weather) {
-            const season = getSeason().key;
-            let base = fish.baseActivity[season];
-
-            if (weather) {
-                if (Math.abs(weather.pressureDiff) <= 2) {
-                    base += 10;
-                } else if (Math.abs(weather.pressureDiff) > 4) {
-                    base -= 25;
-                }
-
-                if (weather.wind > 8) {
-                    base -= 15;
-                }
-
-                if (weather.moon.name === 'Полнолуние' || weather.moon.name === 'Новолуние') {
-                    if (fish.type === 'predator') base += 10;
-                } else if (weather.moon.name === 'Первая четверь' || weather.moon.name === 'Последняя четверь') {
-                    if (fish.type === 'peace') base += 10;
-                }
-            }
-
-            return Math.max(5, Math.min(100, base));
-        }
-
-        function getActivityStatus(percent) {
-            if (percent >= 75) return { text: 'ЖОР 🔥', color: 'var(--success)' };
-            if (percent >= 40) return { text: 'СРЕДНЕ ⚡', color: 'var(--warning)' };
-            return { text: 'ПЛОХО 💤', color: 'var(--danger)' };
-        }
-
-        function generateAdvice(fish, weather) {
-            let adviceList = [];
-
-            if (weather.wind > 8) {
-                adviceList.push(`💨 Сильный ветер (${weather.wind} м/с): ищите тихие заливы, закоряженные участки или утяжеляйте оснастку.`);
-            } else {
-                adviceList.push(`🌬 Комфортный ветер (${weather.wind} м/с).`);
-            }
-
-            if (weather.pressureDiff > 2) {
-                adviceList.push(`📈 Давление растет (+${weather.pressureDiff} мм): рыба активна у бровок.`);
-            } else if (weather.pressureDiff < -2) {
-                adviceList.push(`📉 Давление падает (${weather.pressureDiff} мм): делайте проводку плавной, рыба у дна.`);
-            } else {
-                adviceList.push(`⚖ Давление стабильное (${weather.pressureMm} мм): отличные условия для клёва.`);
-            }
-
-            if (fish.id === 'pike') {
-                adviceList.push(`🎯 Для щуки используйте крупные балансиры или живца на жерлицах.`);
-            } else if (fish.id === 'perch') {
-                adviceList.push(`🎯 Окунь отзывчив на активную игру блесной с докормом.`);
-            } else if (fish.id === 'zander') {
-                adviceList.push(`🎯 Ищите глубокие бровки и используйте тяжелые вибы.`);
-            } else if (fish.id === 'roach' || fish.id === 'bream') {
-                adviceList.push(`🎯 Применяйте мелкодисперсную зимнюю прикормку с мотылем.`);
-            } else if (fish.id === 'burbot') {
-                adviceList.push(`🎯 С наступлением сумерек стучите тяжелой блесной о дно.`);
-            } else {
-                adviceList.push(`🎯 Для мирной рыбы (${fish.name}) используйте деликатные снасти.`);
-            }
-
-            return adviceList.join('<br>• ');
-        }
-
-        function handleImgError(img) {
-            img.style.display = 'none';
-            const fallback = img.nextElementSibling;
-            if (fallback) fallback.style.display = 'block';
-        }
-
-        function renderFishList(weather) {
-            const season = getSeason();
-            document.getElementById('current-season').textContent = season.name;
-
-            const filtered = fishData.filter(fish => {
-                if (activeFilter === 'predator') return fish.type === 'predator';
-                if (activeFilter === 'peace') return fish.type === 'peace';
-                return true;
-            });
-
-            const container = document.getElementById('fish-list');
-            container.innerHTML = filtered.map(fish => {
-                const act = calculateActivity(fish, weather);
-                const status = getActivityStatus(act);
-                const typeBadge = fish.type === 'predator' ? '<span class="fish-badge badge-predator">Хищник</span>' : '<span class="fish-badge badge-peace">Мирная</span>';
-                const bestTime = fish.time[season.key];
-                
-                const emblem = fishEmblems[fish.id] || { file: '', monogram: fish.name[0], type: 'peace' };
-                const emblemClass = emblem.type === 'predator' ? 'emblem-predator' : 'emblem-peace';
-                
-                let animClass = 'status-bad';
-                let bubblesHtml = '';
-                if (act >= 75) {
-                    animClass = 'status-jor';
-                    bubblesHtml = '<div class="bubble" style="width:5px; height:5px; left:20%; bottom:10%;"></div><div class="bubble" style="width:4px; height:4px; left:65%; bottom:15%; animation-delay: 0.7s;"></div><div class="bubble" style="width:6px; height:6px; left:40%; bottom:5%; animation-delay: 1.3s;"></div>';
-                } else if (act >= 40) {
-                    animClass = 'status-medium';
-                }
-
-                const adviceText = generateAdvice(fish, weather);
-
-                return `
-                    <div class="fish-card">
-                        <div class="fish-card-top">
-                            <div class="fish-emblem ${emblemClass} ${animClass}">
-                                <img src="${emblem.file}" alt="${fish.name}" onerror="handleImgError(this)">
-                                <div class="monogram-fallback">${emblem.monogram}</div>
-                                ${bubblesHtml}
-                            </div>
-                            <div class="fish-info">
-                                <div class="fish-header">
-                                    <div class="fish-name">${fish.name} ${typeBadge}</div>
-                                    <div style="font-weight: 700; color: ${status.color}; font-size: 0.85rem;">${act}% — ${status.text}</div>
-                                </div>
-                                <div class="activity-container">
-                                    <div class="activity-bar-bg">
-                                        <div class="activity-bar-fill" style="width: ${act}%; background-color: ${status.color};"></div>
-                                    </div>
-                                </div>
-                                <div class="fish-details">
-                                    <div>Лучшее время: <span>${bestTime}</span></div>
-                                    <div>Глубина: <span>${fish.depth}</span> | Наживка: <span>${fish.bait}</span></div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="advice-section">
-                            <button class="advice-btn" onclick="toggleAdvice('${fish.id}')">
-                                🪝 Совет дня под прогноз
-                            </button>
-                            <div class="advice-content" id="advice-${fish.id}">
-                                • ${adviceText}
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function toggleAdvice(fishId) {
-            const el = document.getElementById(`advice-${fishId}`);
-            if (el) {
-                el.classList.toggle('open');
-            }
-        }
-
-        // Tooltip interaction for Pressure trend
-        const tooltipBtn = document.getElementById('info-tooltip-btn');
-        const tooltipBox = document.getElementById('pressure-tooltip');
-
-        tooltipBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            tooltipBox.classList.toggle('show');
-        });
-
-        document.addEventListener('click', () => {
-            tooltipBox.classList.remove('show');
-        });
-
-        // Sources modal interaction
-        const compassBtn = document.getElementById('compass-btn');
-        const sourcesModal = document.getElementById('sources-modal');
-        const modalCloseBtn = document.getElementById('modal-close-btn');
-
-        compassBtn.addEventListener('click', () => {
-            sourcesModal.classList.add('show');
-        });
-
-        modalCloseBtn.addEventListener('click', () => {
-            sourcesModal.classList.remove('show');
-        });
-
-        sourcesModal.addEventListener('click', (e) => {
-            if (e.target === sourcesModal) {
-                sourcesModal.classList.remove('show');
-            }
-        });
-
-        // Event Listeners
-        const searchInput = document.getElementById('city-search');
-        let searchTimeout;
-
-        searchInput.addEventListener('input', (e) => {
-            clearTimeout(searchTimeout);
-            searchTimeout = setTimeout(() => searchCities(e.target.value), 300);
-        });
-
-        document.getElementById('suggestions').addEventListener('click', (e) => {
-            const item = e.target.closest('.suggestion-item');
-            if (!item) return;
-            currentCity = {
-                name: item.dataset.name,
-                lat: parseFloat(item.dataset.lat),
-                lon: parseFloat(item.dataset.lon)
-            };
-            searchInput.value = currentCity.name;
-            document.getElementById('suggestions').style.display = 'none';
+            // Initial load
             fetchWeather(currentCity.lat, currentCity.lon);
-        });
 
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('.search-container')) {
-                document.getElementById('suggestions').style.display = 'none';
-            }
-        });
-
-        document.querySelectorAll('.filter-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-                e.target.classList.add('active');
-                activeFilter = e.target.dataset.filter;
-                updateUI();
-            });
-        });
-
-        // Initial load
-        fetchWeather(currentCity.lat, currentCity.lon);
-    </script>
+        } catch (err) {
+            console.error("Critical error in FishApp script:", err);
+            const fl = document.getElementById('fish-list');
+            if (fl) fl.innerHTML = `<div class="error-msg">Ошибка инициализации скрипта: ${err.message}</div>`;
+        }
+    async function fetchWaterName(lat, lon) {
+  const inp = document.querySelector('input[type="text"]');
+  try {
+    const q = '[out:json][timeout:5];nwr(around:500,' + lat + ',' + lon + ')["name"][~"^(waterway|natural)$"~"^(river|water|stream)$"];out tags;';
+    const ov = await (await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q))).json();
+    if (ov.elements && ov.elements.length) {
+      const river = ov.elements.find(x => x.tags.waterway === 'river') || ov.elements[0];
+      if (inp && river.tags.name) { inp.value = river.tags.name + ' (' + lat.toFixed(2) + '°, ' + lon.toFixed(2) + '°)'; return; }
+    }
+  } catch(e) {}
+  try {
+    const d = await (await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + lat + '&lon=' + lon + '&zoom=14&accept-language=ru')).json();
+    const a = d.address || {};
+    const name = a.water || a.river || a.lake || d.name || a.suburb || a.town || a.village;
+    if (inp && name) inp.value = name + ' (' + lat.toFixed(2) + '°, ' + lon.toFixed(2) + '°)';
+  } catch(e) {}
+}
+</script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
