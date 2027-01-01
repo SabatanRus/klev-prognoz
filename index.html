@@ -1,1680 +1,1542 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Прогноз Клёва Рыбы — Умный помощник</title>
-    <link rel="manifest" href="manifest.json">
-    <link rel="icon" type="image/svg+xml" href="icon.svg">
-    <link rel="apple-touch-icon" href="icon.svg">
-    <meta name="theme-color" content="#0f172a">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <!-- Leaflet CSS -->
-    <link rel="stylesheet" href="leaflet.css"/>
-    <style>
-        :root {
-            --bg-color: #0f172a;
-            --card-bg: #1e293b;
-            --card-hover: #334155;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --accent: #38bdf8;
-            --accent-gradient: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
-            --success: #22c55e;
-            --warning: #f59e0b;
-            --danger: #ef4444;
-            --border: #334155;
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        body {
-            background-color: var(--bg-color);
-            color: var(--text-main);
-            padding: 12px;
-            max-width: 480px;
-            margin: 0 auto;
-            min-height: 100vh;
-        }
-
-        header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 12px;
-            padding: 4px 0;
-        }
-
-        h1 {
-            font-size: 1.25rem;
-            font-weight: 700;
-            background: var(--accent-gradient);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        .header-right {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .compass-btn, .map-toggle-btn {
-            height: 36px;
-            background-color: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 18px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            color: var(--accent);
-            font-size: 0.9rem;
-            padding: 0 12px;
-            transition: all 0.2s;
-            white-space: nowrap;
-        }
-
-        .compass-btn {
-            width: 36px;
-            padding: 0;
-            border-radius: 50%;
-            font-size: 1.1rem;
-        }
-
-        .compass-btn:hover, .map-toggle-btn:hover {
-            background-color: var(--card-hover);
-            border-color: var(--accent);
-        }
-
-        .search-container {
-            position: relative;
-            margin-bottom: 8px;
-        }
-
-        .search-input {
-            width: 100%;
-            padding: 12px 16px;
-            background-color: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            color: var(--text-main);
-            font-size: 1rem;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-
-        .search-input:focus {
-            border-color: var(--accent);
-        }
-
-        .suggestions {
-            position: absolute;
-            top: 100%;
-            left: 0;
-            right: 0;
-            background-color: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            margin-top: 4px;
-            max-height: 200px;
-            overflow-y: auto;
-            z-index: 100;
-            display: none;
-        }
-
-        .suggestion-item {
-            padding: 10px 16px;
-            cursor: pointer;
-            border-bottom: 1px solid var(--border);
-            font-size: 0.95rem;
-        }
-
-        .suggestion-item:last-child {
-            border-bottom: none;
-        }
-
-        .suggestion-item:hover {
-            background-color: var(--card-hover);
-        }
-
-        /* Map container */
-        .map-container {
-            display: none;
-            width: 100%;
-            height: 260px;
-            border-radius: 14px;
-            margin-bottom: 12px;
-            border: 1px solid var(--border);
-            overflow: hidden;
-            position: relative;
-            z-index: 10;
-        }
-
-        .map-container.open {
-            display: block;
-        }
-
-        #leaflet-map {
-            width: 100%;
-            height: 100%;
-            background: #1e293b;
-        }
-
-        /* 5-day CSS Grid without horizontal scrolling */
-        .days-tabs {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 4px;
-            margin-bottom: 12px;
-            overflow: hidden;
-            scrollbar-width: none;
-        }
-        .days-tabs::-webkit-scrollbar {
-            display: none;
-        }
-
-        .day-tab {
-            background-color: var(--card-bg);
-            border: 1px solid var(--border);
-            color: var(--text-muted);
-            padding: 6px 2px;
-            border-radius: 10px;
-            font-size: 0.75rem;
-            cursor: pointer;
-            text-align: center;
-            transition: all 0.2s;
-            overflow: hidden;
-        }
-
-        .day-tab.active {
-            background: var(--accent-gradient);
-            color: white;
-            border-color: transparent;
-            font-weight: 600;
-        }
-
-        .day-tab .day-name {
-            font-size: 0.62rem;
-            opacity: 0.85;
-            white-space: nowrap;
-        }
-
-        .day-tab .day-date {
-            font-size: 0.75rem;
-            font-weight: 700;
-            white-space: nowrap;
-        }
-
-        /* Pressure chart box */
-        .chart-card {
-            background: var(--card-bg);
-            border-radius: 14px;
-            padding: 10px 12px;
-            margin-bottom: 12px;
-            border: 1px solid var(--border);
-        }
-
-        .chart-title {
-            font-size: 0.8rem;
-            color: var(--text-muted);
-            margin-bottom: 6px;
-            display: flex;
-            justify-content: space-between;
-        }
-
-        .weather-card {
-            background: var(--card-bg);
-            border-radius: 16px;
-            padding: 16px;
-            margin-bottom: 16px;
-            border: 1px solid var(--border);
-            position: relative;
-        }
-
-        .weather-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 12px;
-        }
-
-        .location-name {
-            font-size: 1.1rem;
-            font-weight: 600;
-        }
-
-        .current-temp {
-            font-size: 1.8rem;
-            font-weight: 700;
-            color: var(--accent);
-        }
-
-        .weather-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 8px;
-            font-size: 0.85rem;
-            color: var(--text-muted);
-        }
-
-        .weather-item {
-            background: rgba(255, 255, 255, 0.03);
-            padding: 8px 12px;
-            border-radius: 8px;
-            position: relative;
-        }
-
-        .weather-item span {
-            color: var(--text-main);
-            font-weight: 500;
-        }
-
-        .info-icon {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 16px;
-            height: 16px;
-            background: rgba(56, 189, 248, 0.2);
-            color: var(--accent);
-            border-radius: 50%;
-            font-size: 0.7rem;
-            font-weight: 700;
-            cursor: pointer;
-            margin-left: 4px;
-        }
-
-        /* Tooltip popup */
-        .tooltip-box {
-            display: none;
-            position: absolute;
-            bottom: 100%;
-            left: 0;
-            right: 0;
-            background: #090d16;
-            border: 1px solid var(--accent);
-            border-radius: 10px;
-            padding: 10px 12px;
-            font-size: 0.75rem;
-            color: var(--text-main);
-            z-index: 50;
-            margin-bottom: 6px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
-            line-height: 1.4;
-        }
-
-        .tooltip-box.show {
-            display: block;
-        }
-
-        /* Modal popup for Sources */
-        .modal-overlay {
-            display: none;
-            position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(0, 0, 0, 0.7);
-            z-index: 1000;
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
-        }
-
-        .modal-overlay.show {
-            display: flex;
-        }
-
-        .modal-card {
-            background: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 20px;
-            max-width: 400px;
-            width: 100%;
-            position: relative;
-            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
-        }
-
-        .modal-title {
-            font-size: 1.1rem;
-            font-weight: 700;
-            margin-bottom: 12px;
-            color: var(--accent);
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .modal-body {
-            font-size: 0.85rem;
-            color: var(--text-muted);
-            line-height: 1.5;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .modal-body strong {
-            color: var(--text-main);
-        }
-
-        .modal-close {
-            margin-top: 16px;
-            width: 100%;
-            padding: 10px;
-            background: var(--accent-gradient);
-            color: white;
-            border: none;
-            border-radius: 10px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        /* Filters panel without horizontal scrollbar */
-        .filters {
-            display: flex;
-            gap: 6px;
-            margin-bottom: 16px;
-            overflow-x: auto;
-            padding-bottom: 4px;
-            scrollbar-width: none;
-        }
-        .filters::-webkit-scrollbar {
-            display: none;
-        }
-
-        .filter-btn {
-            background-color: var(--card-bg);
-            border: 1px solid var(--border);
-            color: var(--text-muted);
-            padding: 6px 12px;
-            border-radius: 20px;
-            font-size: 0.8rem;
-            cursor: pointer;
-            white-space: nowrap;
-            transition: all 0.2s;
-        }
-
-        .filter-btn.active {
-            background: var(--accent-gradient);
-            color: white;
-            border-color: transparent;
-            font-weight: 600;
-        }
-
-        .fish-list {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            margin-bottom: 24px;
-        }
-
-        .fish-card {
-            background-color: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 14px 16px;
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-
-        .fish-card:hover {
-            transform: scale(1.02);
-            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
-        }
-
-        .fish-card-top {
-            display: flex;
-            gap: 14px;
-            align-items: center;
-        }
-
-        /* 16:9 Wide Fish Illustration Box */
-        .fish-emblem {
-            width: 104px;
-            height: 58px;
-            flex-shrink: 0;
-            background-color: #1e293b;
-            border-radius: 10px;
-            overflow: hidden;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-            transition: transform 0.3s ease;
-        }
-
-        @media (max-width: 400px) {
-            .fish-emblem {
-                width: 92px;
-                height: 52px;
-            }
-        }
-
-        .emblem-predator {
-            border: 1.5px solid rgba(245, 158, 11, 0.6);
-        }
-
-        .emblem-peace {
-            border: 1.5px solid rgba(16, 185, 129, 0.6);
-        }
-
-        .fish-emblem img {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-        }
-
-        .fish-emblem .monogram-fallback {
-            position: absolute;
-            display: none;
-            font-size: 0.9rem;
-            font-weight: 800;
-            color: #fff;
-            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
-        }
-
-        /* CSS Swimming Animations */
-        .status-jor {
-            animation: energeticSwim 2.2s ease-in-out infinite;
-        }
-
-        .status-medium {
-            animation: calmDrift 4s ease-in-out infinite;
-        }
-
-        .status-bad {
-            animation: deepSleep 6s ease-in-out infinite;
-            filter: brightness(0.82);
-        }
-
-        @keyframes energeticSwim {
-            0%, 100% { transform: translateY(0) rotate(0deg); }
-            25% { transform: translateY(-3px) rotate(4deg); }
-            50% { transform: translateY(0) rotate(0deg); }
-            75% { transform: translateY(-3px) rotate(-4deg); }
-        }
-
-        @keyframes calmDrift {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-2px); }
-        }
-
-        @keyframes deepSleep {
-            0%, 100% { transform: translateY(0); opacity: 0.85; }
-            50% { transform: translateY(1px); opacity: 0.75; }
-        }
-
-        /* Bubbles for ЖОР */
-        .bubble {
-            position: absolute;
-            background: rgba(56, 189, 248, 0.6);
-            border-radius: 50%;
-            pointer-events: none;
-            animation: riseBubble 2s linear infinite;
-        }
-
-        @keyframes riseBubble {
-            0% { transform: translateY(0) scale(0.6); opacity: 0.8; }
-            100% { transform: translateY(-35px) scale(1.2); opacity: 0; }
-        }
-
-        .fish-info {
-            flex-grow: 1;
-        }
-
-        .fish-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 6px;
-        }
-
-        .fish-name {
-            font-size: 1.05rem;
-            font-weight: 600;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .fish-badge {
-            font-size: 0.7rem;
-            padding: 2px 6px;
-            border-radius: 6px;
-            font-weight: 600;
-        }
-
-        .badge-predator { background-color: rgba(239, 68, 68, 0.2); color: #f87171; }
-        .badge-peace { background-color: rgba(34, 197, 94, 0.2); color: #4ade80; }
-        .badge-redbook { background-color: rgba(234, 179, 8, 0.2); color: #facc15; }
-
-        .activity-container {
-            margin-bottom: 6px;
-        }
-
-        .activity-bar-bg {
-            width: 100%;
-            height: 6px;
-            background-color: rgba(255, 255, 255, 0.05);
-            border-radius: 3px;
-            overflow: hidden;
-        }
-
-        .activity-bar-fill {
-            height: 100%;
-            border-radius: 3px;
-            transition: width 0.5s ease;
-        }
-
-        /* 4-column time of day forecast panel */
-        .tod-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 4px;
-            margin: 6px 0;
-            background: rgba(0, 0, 0, 0.2);
-            padding: 6px;
-            border-radius: 8px;
-            text-align: center;
-        }
-
-        .tod-item {
-            display: flex;
-            flex-direction: column;
-            font-size: 0.68rem;
-        }
-
-        .tod-label {
-            color: var(--text-muted);
-            margin-bottom: 2px;
-        }
-
-        .tod-val {
-            font-weight: 700;
-        }
-
-        .fish-details {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 4px;
-            font-size: 0.78rem;
-            color: var(--text-muted);
-            border-top: 1px solid var(--border);
-            padding-top: 6px;
-            margin-top: 6px;
-        }
-
-        .fish-details span {
-            color: var(--text-main);
-        }
-
-        .redbook-warning {
-            font-size: 0.75rem;
-            color: #facc15;
-            background: rgba(234, 179, 8, 0.1);
-            padding: 4px 8px;
-            border-radius: 6px;
-            margin-top: 6px;
-            border-left: 2px solid #facc15;
-        }
-
-        /* Hook & Advice Box */
-        .advice-section {
-            margin-top: 10px;
-            border-top: 1px dashed var(--border);
-            padding-top: 8px;
-        }
-
-        .advice-btn {
-            background: rgba(56, 189, 248, 0.1);
-            border: 1px solid rgba(56, 189, 248, 0.3);
-            color: var(--accent);
-            padding: 6px 12px;
-            border-radius: 8px;
-            font-size: 0.8rem;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            width: 100%;
-            justify-content: center;
-            transition: all 0.2s;
-            font-weight: 500;
-        }
-
-        .advice-btn:hover {
-            background: rgba(56, 189, 248, 0.2);
-        }
-
-        .advice-content {
-            display: none;
-            background: rgba(0, 0, 0, 0.25);
-            border-radius: 8px;
-            padding: 10px;
-            margin-top: 8px;
-            font-size: 0.78rem;
-            color: var(--text-main);
-            line-height: 1.4;
-            border-left: 3px solid var(--accent);
-        }
-
-        .advice-content.open {
-            display: block;
-        }
-
-        .loading, .error-msg {
-            text-align: center;
-            padding: 20px;
-            color: var(--text-muted);
-            font-size: 0.9rem;
-        }
-        .error-msg {
-            color: var(--danger);
-        }
-    .leaflet-control-attribution svg { display: none !important; }
-#leaflet-map .leaflet-tile-pane { filter: invert(92%) hue-rotate(195deg) saturate(140%) brightness(92%) contrast(105%); }
-</style>
-    <!-- Leaflet JS -->
-    <script src="leaflet.js">async function fetchWaterName(lat, lon) {
-  const inp = document.querySelector('input[type="text"]');
-  try {
-    const q = '[out:json][timeout:5];nwr(around:500,' + lat + ',' + lon + ')["name"][~"^(waterway|natural)$"~"^(river|water|stream)$"];out tags;';
-    const ov = await (await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q))).json();
-    if (ov.elements && ov.elements.length) {
-      const river = ov.elements.find(x => x.tags.waterway === 'river') || ov.elements[0];
-      if (inp && river.tags.name) { inp.value = river.tags.name + ' (' + lat.toFixed(2) + '°, ' + lon.toFixed(2) + '°)'; return; }
-    }
-  } catch(e) {}
-  try {
-    const d = await (await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + lat + '&lon=' + lon + '&zoom=14&accept-language=ru')).json();
-    const a = d.address || {};
-    const name = a.water || a.river || a.lake || d.name || a.suburb || a.town || a.village;
-    if (inp && name) inp.value = name + ' (' + lat.toFixed(2) + '°, ' + lon.toFixed(2) + '°)';
-  } catch(e) {}
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>КлёвПрогноз</title>
+<meta name="theme-color" content="#0f172a">
+<link rel="stylesheet" href="leaflet.css" onerror="this.onerror=null;this.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'"/>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--ch:#334155;--txt:#f8fafc;--mut:#94a3b8;--acc:#38bdf8;--ag:linear-gradient(135deg,#0ea5e9,#2563eb);--ok:#22c55e;--wn:#f59e0b;--er:#ef4444;--br:#334155}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--txt);padding:12px;max-width:480px;margin:0 auto;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+h1{font-size:1.25rem;font-weight:700;background:var(--ag);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hr{display:flex;align-items:center;gap:6px}
+.cbtn,.mbtn{height:36px;background:var(--card);border:1px solid var(--br);border-radius:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--acc);padding:0 12px;font-size:.9rem}
+.cbtn{width:36px;padding:0;border-radius:50%;font-size:1.1rem}
+#dl-html{width:auto;padding:0 9px;font-size:.66rem;font-weight:700;border-radius:18px}
+#streak-chip{background:var(--card);border:1px solid var(--br);border-radius:18px;padding:0 10px;height:36px;display:flex;align-items:center;font-size:.8rem;color:var(--wn);font-weight:700}
+.sc{position:relative;margin-bottom:8px}
+.si{width:100%;padding:12px 16px;background:var(--card);border:1px solid var(--br);border-radius:12px;color:var(--txt);font-size:1rem;outline:none}
+.sg{position:absolute;top:100%;left:0;right:0;background:var(--card);border:1px solid var(--br);border-radius:12px;margin-top:4px;max-height:200px;overflow-y:auto;z-index:100;display:none}
+.sgi{padding:10px 16px;cursor:pointer;border-bottom:1px solid var(--br)}
+.sgi:hover{background:var(--ch)}
+.mc{display:none;width:100%;height:260px;border-radius:14px;margin-bottom:12px;border:1px solid var(--br);overflow:hidden}
+.mc.open{display:block}
+#leaflet-map{width:100%;height:100%;background:#1e293b}
+.dt{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:12px}
+.dtab{background:var(--card);border:1px solid var(--br);color:var(--mut);padding:6px 2px;border-radius:10px;cursor:pointer;text-align:center}
+.dtab.active{background:var(--ag);color:#fff;border-color:transparent}
+.dtab .dn{font-size:.62rem;opacity:.85}
+.dtab .dd{font-size:.75rem;font-weight:700}
+.cc{background:var(--card);border-radius:14px;padding:10px 12px;margin-bottom:12px;border:1px solid var(--br)}
+.ct{font-size:.8rem;color:var(--mut);margin-bottom:6px;display:flex;justify-content:space-between}
+.wc{background:var(--card);border-radius:16px;padding:16px;margin-bottom:16px;border:1px solid var(--br)}
+.wh{display:flex;justify-content:space-between;margin-bottom:12px}
+.ln{font-size:1.1rem;font-weight:600}
+.ctemp{font-size:1.8rem;font-weight:700;color:var(--acc)}
+.wg{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:.85rem;color:var(--mut)}
+.wi{background:rgba(255,255,255,.03);padding:8px 12px;border-radius:8px;position:relative}
+.wi span{color:var(--txt);font-weight:500}
+.ii{display:inline-flex;width:16px;height:16px;background:rgba(56,189,248,.2);color:var(--acc);border-radius:50%;font-size:.7rem;font-weight:700;cursor:pointer;margin-left:4px;align-items:center;justify-content:center}
+.tb{display:none;position:absolute;bottom:100%;left:0;right:0;background:#090d16;border:1px solid var(--acc);border-radius:10px;padding:10px;font-size:.75rem;z-index:50;margin-bottom:6px;line-height:1.4}
+.tb.show{display:block}
+.mo{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:1000;align-items:center;justify-content:center;padding:16px}
+.mo.show{display:flex}
+.modc{background:var(--card);border:1px solid var(--br);border-radius:16px;padding:20px;max-width:400px;width:100%}
+.modt{font-size:1.1rem;font-weight:700;margin-bottom:12px;color:var(--acc)}
+.modb{font-size:.85rem;color:var(--mut);line-height:1.5;display:flex;flex-direction:column;gap:10px}
+.modb strong{color:var(--txt)}
+.modcl{margin-top:16px;width:100%;padding:10px;background:var(--ag);color:#fff;border:none;border-radius:10px;font-weight:600;cursor:pointer}
+.flt{display:flex;gap:6px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px}
+.fbtn{background:var(--card);border:1px solid var(--br);color:var(--mut);padding:6px 12px;border-radius:20px;font-size:.8rem;cursor:pointer;white-space:nowrap}
+.fbtn.active{background:var(--ag);color:#fff;border-color:transparent;font-weight:600}
+.flist{display:flex;flex-direction:column;gap:12px;margin-bottom:24px}
+.fcard{background:var(--card);border:1px solid var(--br);border-radius:16px;padding:14px 16px}
+.fct{display:flex;gap:14px;align-items:center}
+.femb{width:104px;height:58px;flex-shrink:0;background:#1e293b;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative}
+.femb img{width:100%;height:100%;object-fit:contain}
+.femb .mfb{position:absolute;display:none;font-size:.9rem;font-weight:800;color:#fff;text-shadow:0 2px 4px rgba(0,0,0,.8)}
+.epl{border:1.5px solid rgba(245,158,11,.6)}
+.epp{border:1.5px solid rgba(16,185,129,.6)}
+.fi{flex-grow:1}
+.fh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.fn{font-size:1.05rem;font-weight:600}
+.fb{font-size:.7rem;padding:2px 6px;border-radius:6px;font-weight:600}
+.bp{background:rgba(239,68,68,.2);color:#f87171}
+.bpc{background:rgba(34,197,94,.2);color:#4ade80}
+.brb{background:rgba(234,179,8,.2);color:#facc15}
+.ac{margin-bottom:6px}
+.abb{width:100%;height:6px;background:rgba(255,255,255,.05);border-radius:3px;overflow:hidden}
+.abf{height:100%;border-radius:3px;transition:width .5s}
+.tg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0;background:rgba(0,0,0,.2);padding:6px;border-radius:8px;text-align:center}
+.ti{display:flex;flex-direction:column;font-size:.68rem}
+.tl{color:var(--mut);margin-bottom:2px}
+.tv{font-weight:700}
+.fd{display:grid;gap:4px;font-size:.78rem;color:var(--mut);border-top:1px solid var(--br);padding-top:6px;margin-top:6px}
+.fd span{color:var(--txt)}
+.rwb{font-size:.75rem;color:#facc15;background:rgba(234,179,8,.1);padding:4px 8px;border-radius:6px;margin-top:6px;border-left:2px solid #facc15}
+.ads{margin-top:10px;border-top:1px dashed var(--br);padding-top:8px}
+.adb{background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.3);color:var(--acc);padding:6px 12px;border-radius:8px;font-size:.8rem;cursor:pointer;width:100%;font-weight:500}
+.adc{display:none;background:rgba(0,0,0,.25);border-radius:8px;padding:10px;margin-top:8px;font-size:.78rem;line-height:1.4;border-left:3px solid var(--acc)}
+.adc.open{display:block}
+.ld,.em{text-align:center;padding:20px;color:var(--mut);font-size:.9rem}
+.em{color:var(--er)}
+.skel{background:linear-gradient(90deg,rgba(255,255,255,.04) 0%,rgba(255,255,255,.09) 50%,rgba(255,255,255,.04) 100%);background-size:200% 100%;animation:skel 1.4s linear infinite;border-radius:8px}
+@keyframes skel{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.skel-card{background:var(--card);border:1px solid var(--br);border-radius:16px;padding:14px;display:flex;gap:14px;align-items:center}
+.skel-block{width:104px;height:58px;flex-shrink:0}
+.skel-line{height:10px;border-radius:5px;margin-bottom:6px}
+#msb{background:var(--card);border:1px solid var(--br);border-radius:16px;padding:12px;margin-bottom:16px}
+.sh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:6px}
+.sh strong{font-size:.95rem;color:var(--acc);flex:1}
+.sh-btns{display:flex;gap:5px;align-items:center}
+.sdl{background:var(--ok);color:#fff;padding:4px 10px;border-radius:8px;text-decoration:none;font-size:.72rem;font-weight:700;border:none;cursor:pointer;font-family:inherit}
+#btn-mute{background:transparent;border:1px solid var(--br);color:var(--mut);padding:4px 8px;border-radius:8px;font-size:.85rem;cursor:pointer;font-family:inherit}
+#btn-mute.off{color:var(--er);border-color:var(--er)}
+.sgr{display:flex;gap:6px;margin-bottom:8px}
+.sgr select{flex:1;padding:7px;border-radius:8px;background:#0f172a;color:var(--txt);border:1px solid var(--br);font-size:.8rem;cursor:pointer;min-width:0}
+.sgr select:disabled{opacity:.4;cursor:not-allowed}
+.scw{border-radius:10px;overflow:hidden}
+#sim-canvas{display:block;width:100%;height:auto;touch-action:none}
+.shd{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px}
+#sim-status{font-size:.78rem;color:var(--mut);flex:1;min-height:16px;line-height:1.35}
+#sim-action{background:var(--ag);color:#fff;border:none;padding:9px 16px;border-radius:8px;font-weight:700;cursor:pointer;font-size:.85rem;white-space:nowrap;box-shadow:0 3px 0 rgba(0,0,0,.3);user-select:none}
+#sim-action.bite{background:var(--er)}
+#sim-action.fight{background:#dc2626}
+.sst{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--br)}
+.ss{background:rgba(255,255,255,.03);padding:6px 4px;border-radius:8px;text-align:center}
+.ssl{font-size:.6rem;color:var(--mut);text-transform:uppercase}
+.ssv{font-size:.9rem;font-weight:700;margin-top:2px}
+.slg{margin-top:8px;max-height:78px;overflow-y:auto;font-size:.72rem;color:var(--mut);padding:6px 8px;background:#0b1220;border-radius:8px;line-height:1.4}
+.slg .item{padding:1px 0}
+.slg .item.big{color:var(--wn);font-weight:700}
+.slg .item.miss{color:var(--er)}
+.slg .item.task{color:var(--ok);font-weight:600}
+.slg .item.ach{color:#fbbf24;font-weight:700}
+.dtask{display:flex;gap:6px;align-items:center;padding:4px 0;font-size:.75rem}
+.dtask .dot{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--mut);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:.6rem}
+.dtask.done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+.dtask.done .lbl{text-decoration:line-through;color:var(--mut)}
+.dgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.ditem{background:rgba(255,255,255,.03);border:1px solid var(--br);border-radius:8px;padding:6px;text-align:center;font-size:.7rem;color:var(--mut)}
+.ditem.caught{background:rgba(34,197,94,.1);border-color:rgba(34,197,94,.4);color:var(--txt)}
+.ditem .dn{font-weight:600;margin-bottom:2px;font-size:.75rem}
+.ditem .dr{font-size:.65rem;color:var(--ok)}
+.ditem .ds{font-size:1.2rem;opacity:.3;display:block;margin-bottom:2px}
+.ditem.caught .ds{opacity:1}
+.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%) translateY(-90px);background:var(--card);border:1px solid var(--ok);color:var(--txt);padding:10px 16px;border-radius:10px;font-size:.85rem;font-weight:600;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;transition:all .3s ease;max-width:90vw;pointer-events:none;text-align:center}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+.toast.gold{border-color:#fbbf24;color:#fbbf24}
+.toast.rec{border-color:#f59e0b;color:#f59e0b}
+#btn-up{position:fixed;right:14px;bottom:14px;width:44px;height:44px;border-radius:50%;background:var(--card);border:1px solid var(--br);color:var(--acc);font-size:1.2rem;cursor:pointer;display:none;z-index:80;box-shadow:0 4px 12px rgba(0,0,0,.4);align-items:center;justify-content:center}
+#btn-up.show{display:flex}
+button:focus-visible,.cbtn:focus-visible,.mbtn:focus-visible,.sdl:focus-visible,.adb:focus-visible,.fbtn:focus-visible,#btn-up:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){
+.bub,.sj,.sm,.sb{animation:none!important}
+.toast{transition:none!important}
+.skel{animation:none!important}
 }
-</script>
+</style>
+<script src="leaflet.js" onerror="this.remove();var s=document.createElement('script');s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';document.head.appendChild(s)"></script>
 </head>
 <body>
-
-    <header>
-        <h1>🎣 КлёвПрогноз</h1>
-        <div class="header-right">
-            <span id="current-season" style="font-size: 0.8rem; color: var(--text-muted);">Зима</span>
-            <div class="compass-btn" id="compass-btn" title="Источники и методика">🧭</div>
-        </div>
-    </header>
-
-    <!-- Sources Modal -->
-    <div class="modal-overlay" id="sources-modal">
-        <div class="modal-card">
-            <div class="modal-title">🧭 Источники и методика</div>
-            <div class="modal-body">
-                <div>• <strong>Погода и барометр:</strong> метеомодель Open-Meteo (точные географические координаты, почасовой и суточный прогноз температуры, ветра в м/с с направлениями, давления в мм рт. ст., облачности и времени светового дня).</div>
-                <div>• <strong>Лунный календарь:</strong> астрономический расчёт фазы Луны и процента освещённости диска для выбранной даты.</div>
-                <div>• <strong>Алгоритм клёва:</strong> комплексный анализ суточного барометрического тренда за 24 часа, сезонности, температуры воды, времени суток и видовых повадок рыб.</div>
-            </div>
-            <button class="modal-close" id="modal-close-btn">Понятно</button>
-        </div>
-    </div>
-
-    <div class="search-container">
-        <input type="text" id="city-search" class="search-input" placeholder="Поиск города (например, Томск)..." autocomplete="off">
-        <div id="suggestions" class="suggestions"></div>
-    </div>
-
-    <div style="margin-bottom: 12px;">
-        <button class="map-toggle-btn" id="map-toggle-btn">🗺️ Карта водоёмов</button>
-    </div>
-
-    <!-- Interactive Leaflet Map Container -->
-    <div class="map-container" id="map-container">
-        <div id="leaflet-map"></div>
-    </div>
-
-    <!-- 🏆 Best Fish Today Block -->
-    <div id="best-fish-today" class="chart-card" style="margin-bottom: 12px; display: none;">
-        <div class="chart-title" style="font-weight: 700; color: var(--accent); margin-bottom: 8px;">
-            <span>🏆 Лучший клёв дня</span>
-        </div>
-        <div id="best-fish-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
-    </div>
-
-    <!-- 5-day CSS Grid tabs (no scrolling) -->
-    <div class="days-tabs" id="days-tabs"></div>
-
-    <!-- Pressure 5-day Chart Card -->
-    <div class="chart-card" id="chart-card" style="display: none;">
-        <div class="chart-title">
-            <span>📉 Динамика давления (5 дней)</span>
-            <span id="chart-range" style="color: var(--accent);">-- мм</span>
-        </div>
-        <div style="width: 100%; height: 65px;">
-            <svg id="pressure-svg" viewBox="0 0 300 60" style="width: 100%; height: 100%; overflow: visible;"></svg>
-        </div>
-    </div>
-
-    <div class="weather-card" id="weather-card">
-        <div class="weather-header">
-            <div>
-                <div class="location-name" id="loc-title">Томск</div>
-                <div style="font-size: 0.75rem; color: var(--text-muted);" id="loc-coords">56.49° с.ш., 84.95° в.д.</div>
-            </div>
-            <div class="current-temp" id="curr-temp">--°C</div>
-        </div>
-        <div class="weather-grid">
-            <div class="weather-item">Давление: <span id="w-pressure">-- мм</span></div>
-            <div class="weather-item">
-                Тренд давления (24 ч): <span id="w-trend">--</span>
-                <span class="info-icon" id="info-tooltip-btn">?</span>
-                <div class="tooltip-box" id="pressure-tooltip">
-                    Динамика изменения атмосферного давления за последние 24 часа — один из главных факторов клёва:<br>
-                    • → Стабильное (±2 мм рт. ст.) — рыба комфортно кормится по расписанию.<br>
-                    • ↗ Растёт или ↘ Падает (скачок на 4–8 мм и больше) — у рыбы сбивается плавучесть, она прижимается ко дну.
-                </div>
-            </div>
-            <div class="weather-item">Ветер: <span id="w-wind">-- м/с</span></div>
-            <div class="weather-item">Луна: <span id="w-moon">--</span></div>
-            <div class="weather-item" style="grid-column: span 2;">Солнце и вода: <span id="w-sun-water">--</span></div>
-            <div class="weather-item" style="grid-column: span 2;">Погода: <span id="w-clouds">--</span></div>
-        </div>
-    </div>
-
-    <div class="filters">
-        <button class="filter-btn active" data-filter="all">Все (17)</button>
-        <button class="filter-btn" data-filter="predator">Хищник</button>
-        <button class="filter-btn" data-filter="peace">Мирная</button>
-        </div>
-
-    <div class="fish-list" id="fish-list">
-        <div class="loading" id="loading-status">Загрузка данных прогноза...</div>
-    </div>
-
-    <script>
-        try {
-            const fishEmblems = {
-                pike: { file: 'img/pike.png', monogram: 'Щ' },
-                perch: { file: 'img/perch.png', monogram: 'О' },
-                zander: { file: 'img/zander.png', monogram: 'С' },
-                roach: { file: 'img/roach.png', monogram: 'П' },
-                ide: { file: 'img/ide.png', monogram: 'Яз' },
-                bream: { file: 'img/bream.png', monogram: 'Л' },
-                crucian: { file: 'img/crucian.png', monogram: 'Кр' },
-                carp: { file: 'img/carp.png', monogram: 'Кп' },
-                burbot: { file: 'img/burbot.png', monogram: 'Н' },
-                dace: { file: 'img/dace.png', monogram: 'Ел' },
-                rotan: { file: 'img/rotan.png', monogram: 'Рт' },
-                minnow: { file: 'img/minnow.png', monogram: 'Гл' },
-                muksun: { file: 'img/muksun.png', monogram: 'Мк' },
-                taimen: { file: 'img/taimen.png', monogram: 'Тм' },
-                sterlet: { file: 'img/sterlet.png', monogram: 'Ст' },
-                sturgeon: { file: 'img/sturgeon.png', monogram: 'Ос' },
-                kostryuk: { file: 'img/kostryuk.png', monogram: 'Кс' }
-            };
-
-            const fishData = [
-                { id: 'pike', name: 'Щука', type: 'predator', group: 'core', baseActivity: { winter: 75, spring: 90, summer: 50, autumn: 85 }, depth: '1.5 - 4 м', bait: 'Жерлицы, балансир, крупная блесна', time: { winter: '09:00 – 11:30 и 15:00 – 17:00', spring: '07:00 – 10:00 и 16:00 – 19:00', summer: '05:00 – 08:00 и 19:00 – 21:00', autumn: '08:00 – 12:00 и 14:00 – 17:00' } },
-                { id: 'perch', name: 'Окунь', type: 'predator', group: 'core', baseActivity: { winter: 80, spring: 85, summer: 70, autumn: 90 }, depth: '1 - 3 м', bait: 'Мормышка с мотылем, блесна, балансир', time: { winter: 'Весь световой день (пик 10:00-14:00)', spring: '08:00 – 11:00 и 15:00 – 18:00', summer: '04:30 – 08:00 и 18:00 – 20:30', autumn: '09:00 – 15:00 (стабильно)' } },
-                { id: 'zander', name: 'Судак', type: 'predator', group: 'core', baseActivity: { winter: 65, spring: 70, summer: 80, autumn: 75 }, depth: '4 - 9 м', bait: 'Тяжелый балансир, виб, тюлька', time: { winter: 'Раннее утро и сумерки (16:00-18:00)', spring: '19:00 – 23:00 и 04:00 – 06:00', summer: '21:00 – 02:00 (ночной жор)', autumn: '15:00 – 19:00' } },
-                { id: 'roach', name: 'Плотва', type: 'peace', group: 'core', baseActivity: { winter: 70, spring: 85, summer: 80, autumn: 75 }, depth: '2 - 5 м', bait: 'Мормышка, тесто, опарыш, мотыль', time: { winter: '10:00 – 15:00 (с прикормом)', spring: '09:00 – 13:00 и 16:00 – 18:00', summer: '06:00 – 09:00 и 17:00 – 19:00', autumn: '10:00 – 14:00' } },
-                { id: 'ide', name: 'Язь', type: 'peace', group: 'core', baseActivity: { winter: 35, spring: 88, summer: 82, autumn: 78 }, depth: '1.5 - 4 м', bait: 'Горох, кукуруза, майский жук, мотыль, мелкие вертушки и воблеры', time: { winter: '11:00 – 14:00 (вяло в оттепели)', spring: '06:00 – 10:00 и 17:00 – 21:00 (утренние и вечерние зорьки)', summer: '05:00 – 09:00 и 18:00 – 21:30', autumn: '09:00 – 15:00' } },
-                { id: 'bream', name: 'Лещ', type: 'peace', group: 'core', baseActivity: { winter: 50, spring: 80, summer: 85, autumn: 70 }, depth: '5 - 10 м', bait: 'Поплавочная удочка, мотыль, прикормка', time: { winter: '11:00 – 16:00 (на глубоких ямах)', spring: '08:00 – 12:00', summer: '20:00 – 03:00 (ночная рыбалка)', autumn: '09:00 – 14:00' } },
-                { id: 'crucian', name: 'Карась', type: 'peace', group: 'core', baseActivity: { winter: 10, spring: 60, summer: 95, autumn: 40 }, depth: '1 - 2.5 м', bait: 'Червь, опарыш, болтушка, кукуруза', time: { winter: 'Клёв практически отсутствует', spring: '10:00 – 16:00 (в тёплых окнах)', summer: '05:00 – 09:00 и 17:00 – 20:00', autumn: '11:00 – 14:00' } },
-                { id: 'carp', name: 'Карп', type: 'peace', group: 'core', baseActivity: { winter: 5, spring: 50, summer: 90, autumn: 50 }, depth: '2 - 4 м', bait: 'Бойлы, кукуруза, червь', time: { winter: 'Спит в ямах (не ловится)', spring: '12:00 – 17:00', summer: '04:00 – 08:00 и 18:00 – 22:00', autumn: '10:00 – 15:00' } },
-                { id: 'burbot', name: 'Налим', type: 'predator', group: 'core', baseActivity: { winter: 95, spring: 40, summer: 10, autumn: 85 }, depth: '3 - 7 м', bait: 'Стукалка, блесна с тюлькой, резка', time: { winter: 'Ночь и сумерки (18:00 – 04:00)', spring: '20:00 – 01:00', summer: 'Не активен (уходит в спячку)', autumn: '19:00 – 02:00' } },
-
-                { id: 'dace', name: 'Елец', type: 'peace', group: 'siberian', baseActivity: { winter: 65, spring: 85, summer: 80, autumn: 75 }, depth: '0.5 - 2 м', bait: 'Мормышка с мотылем, опарыш, ручейник', time: { winter: '10:00 – 14:00 на быстрых струях', spring: '09:00 – 15:00', summer: '06:00 – 10:00 и 16:00 – 19:00', autumn: '10:00 – 15:00' } },
-                { id: 'rotan', name: 'Ротан', type: 'predator', group: 'siberian', baseActivity: { winter: 85, spring: 80, summer: 75, autumn: 90 }, depth: '0.3 - 2 м', bait: 'Мормышка с кусочком сала, червь, мясо', time: { winter: 'Весь световой день по первому/последнему льду', spring: '08:00 – 17:00', summer: '05:00 – 21:00', autumn: '09:00 – 16:00' } },
-                { id: 'minnow', name: 'Гольян', type: 'peace', group: 'siberian', baseActivity: { winter: 40, spring: 80, summer: 90, autumn: 70 }, depth: '0.2 - 1 м', bait: 'Мелкий опарыш, тесто', time: { winter: 'Дневное время на мелководье', spring: '10:00 – 16:00', summer: '07:00 – 19:00', autumn: '10:00 – 15:00' } },
-                { id: 'muksun', name: 'Муксун', type: 'peace', group: 'siberian', redbook: '⚠️ Ограничение вылова / Правила рыболовства', baseActivity: { winter: 50, spring: 70, summer: 60, autumn: 75 }, depth: '3 - 8 м', bait: 'Специализированные мушки, мормышка', time: { winter: 'Утренние часы', spring: '08:00 – 12:00', summer: '06:00 – 10:00', autumn: '09:00 – 14:00' } },
-                { id: 'taimen', name: 'Таймень', type: 'predator', group: 'siberian', redbook: '📕 Красная книга — только поймал-отпусти', baseActivity: { winter: 30, spring: 75, summer: 60, autumn: 85 }, depth: '2 - 6 м', bait: 'Крупные воблеры, блесны, стримеры', time: { winter: 'Редко активен', spring: '07:00 – 11:00 и 17:00 – 20:00', summer: '04:00 – 07:00 и 20:00 – 22:00', autumn: '08:00 – 16:00' } },
-                { id: 'sterlet', name: 'Стерлядь', type: 'peace', group: 'siberian', redbook: '📕 Красная книга — вылов запрещён', baseActivity: { winter: 20, spring: 60, summer: 70, autumn: 50 }, depth: '4 - 10 м', bait: 'Червь, донные снасти (запрещено)', time: { winter: 'Спит в ямах', spring: '10:00 – 15:00', summer: '21:00 – 03:00', autumn: '11:00 – 16:00' } },
-                { id: 'sturgeon', name: 'Осётр сибирский', type: 'peace', group: 'siberian', redbook: '📕 Красная книга — вылов запрещён', baseActivity: { winter: 10, spring: 50, summer: 65, autumn: 45 }, depth: '5 - 15 м', bait: 'Донная снасть (запрещено)', time: { winter: 'Не активен', spring: '11:00 – 14:00', summer: '22:00 – 04:00', autumn: '12:00 – 15:00' } },
-                { id: 'kostryuk', name: 'Кострюк (молодь осетра)', type: 'peace', group: 'siberian', redbook: '📕 Красная книга — молодь осетра, запрещён', baseActivity: { winter: 10, spring: 50, summer: 65, autumn: 45 }, depth: '3 - 8 м', bait: 'Донная оснастка (запрещено)', time: { winter: 'Не активен', spring: '10:00 – 14:00', summer: '21:00 – 02:00', autumn: '11:00 – 15:00' } }
-            ];
-
-            let currentCity = { name: 'Томск', lat: 56.4977, lon: 84.9744 };
-            let weatherData = null;
-            let selectedDayIndex = 1;
-            let activeFilter = 'all';
-            let mapInstance = null;
-            let mapMarker = null;
-
-            function getSeason() {
-                const month = new Date().getMonth();
-                if (month === 11 || month === 0 || month === 1) return { key: 'winter', name: 'Зима' };
-                if (month >= 2 && month <= 4) return { key: 'spring', name: 'Весна' };
-                if (month >= 5 && month <= 7) return { key: 'summer', name: 'Лето' };
-                return { key: 'autumn', name: 'Осень' };
-            }
-
-            function getMoonPhase(dateObj) {
-                const refDate = new Date(2024, 0, 11);
-                const diffDays = (dateObj - refDate) / (1000 * 60 * 60 * 24);
-                const synodicMonth = 29.5305877057;
-                const phase = (diffDays % synodicMonth) / synodicMonth;
-                const normalized = phase < 0 ? phase + 1 : phase;
-                const illumination = Math.round((1 - Math.cos(normalized * 2 * Math.PI)) / 2 * 100);
-
-                let name, icon;
-                if (normalized < 0.03 || normalized > 0.97) { name = 'Новолуние'; icon = '🌑'; }
-                else if (normalized < 0.22) { name = 'Растущая серпом'; icon = '🌒'; }
-                else if (normalized < 0.28) { name = 'Первая четверь'; icon = '🌓'; }
-                else if (normalized < 0.47) { name = 'Растущая луна'; icon = '🌔'; }
-                else if (normalized < 0.53) { name = 'Полнолуние'; icon = '🌕'; }
-                else if (normalized < 0.72) { name = 'Убывающая луна'; icon = '🌖'; }
-                else if (normalized < 0.78) { name = 'Последняя четверь'; icon = '🌗'; }
-                else { name = 'Убывающий серп'; icon = '🌘'; }
-
-                return { name, icon, illumination };
-            }
-
-            function getWindDir(deg) {
-                if (deg === null || deg === undefined || isNaN(deg)) return { name: '', arrow: '' };
-                const directions = [
-                    { name: 'С', arrow: '↓' },
-                    { name: 'СВ', arrow: '↙' },
-                    { name: 'В', arrow: '←' },
-                    { name: 'ЮВ', arrow: '↖' },
-                    { name: 'Ю', arrow: '↑' },
-                    { name: 'ЮЗ', arrow: '↗' },
-                    { name: 'З', arrow: '→' },
-                    { name: 'СЗ', arrow: '↘' }
-                ];
-                const idx = Math.round((((deg % 360) + 360) % 360) / 45) % 8;
-                return directions[idx];
-            }
-
-            // Initialize Leaflet Map with CartoDB Dark Tiles
-            function initMap() {
-                if (mapInstance) return;
-                try {
-                    mapInstance = L.map('leaflet-map', { attributionControl: false }).setView([currentCity.lat, currentCity.lon], 10);
-                    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }).addTo(mapInstance);
-
-                    mapMarker = L.circleMarker([currentCity.lat, currentCity.lon], { draggable: true }).addTo(mapInstance);
-
-                    mapMarker.on('dragend', function(e) {
-                        const pos = mapMarker.getLatLng();
-                        selectMapLocation(pos.lat, pos.lng);
-                    });
-
-                    mapInstance.on('click', function(e) {
- fetchWaterName(e.latlng.lat, e.latlng.lng);
-                        mapMarker.setLatLng(e.latlng);
-                        selectMapLocation(e.latlng.lat, e.latlng.lng);
-                    });
-                } catch (err) {
-                    console.error("Map init error:", err);
-                }
-            }
-
-            function selectMapLocation(lat, lon) {
-                currentCity = {
-                    name: `Точка (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`,
-                    lat: lat,
-                    lon: lon
-                };
-                const sc = document.getElementById('city-search');
-                if (sc) sc.value = currentCity.name;
-                fetchWeather(lat, lon);
-            }
-
-            async function searchCities(query) {
-                if (!query || query.length < 2) {
-                    const sug = document.getElementById('suggestions');
-                    if (sug) sug.style.display = 'none';
-                    return;
-                }
-                try {
-                    const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=ru&format=json`);
-                    const data = await res.json();
-                    const container = document.getElementById('suggestions');
-                    if (!container) return;
-                    if (data.results && data.results.length > 0) {
-                        container.innerHTML = data.results.map(city => 
-                            `<div class="suggestion-item" data-lat="${city.latitude}" data-lon="${city.longitude}" data-name="${city.name}" data-admin="${city.admin1 || ''}">${city.name} <span style="color:var(--text-muted); font-size:0.8rem;">${city.admin1 || ''}</span></div>`
-                        ).join('');
-                        container.style.display = 'block';
-                    } else {
-                        container.style.display = 'none';
-                    }
-                } catch (e) {
-                    console.error(e);
-                }
-            }
-
-            async function fetchWeather(lat, lon) {
-                try {
-                    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,surface_pressure,wind_speed_10m,wind_direction_10m,precipitation&hourly=surface_pressure,cloud_cover&daily=temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_direction_10m_dominant,precipitation_sum,sunrise,sunset&wind_speed_unit=ms&timezone=auto&past_days=1&forecast_days=5`;
-                    const res = await fetch(url);
-                    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-                    weatherData = await res.json();
-                    
-                    selectedDayIndex = 1;
-                    renderDaysTabs();
-                    renderPressureChart();
-                    renderDay(selectedDayIndex);
-
-                    if (mapInstance) {
-                        mapInstance.setView([lat, lon], mapInstance.getZoom());
-                        if (mapMarker) mapMarker.setLatLng([lat, lon]);
-                    }
-                } catch (e) {
-                    console.error(e);
-                    const fl = document.getElementById('fish-list');
-                    if (fl) fl.innerHTML = `<div class="error-msg">Не удалось загрузить данные погоды.<br>Ошибка: ${e.message}</div>`;
-                }
-            }
-
-            function renderDaysTabs() {
-                if (!weatherData || !weatherData.daily) return;
-                const daysContainer = document.getElementById('days-tabs');
-                if (!daysContainer) return;
-                const dates = weatherData.daily.time;
-
-                const dayNames = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-                const monthNames = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-
-                let html = '';
-                for (let i = 1; i <= 5; i++) {
-                    if (i >= dates.length) break;
-                    const dateStr = dates[i];
-                    const d = new Date(dateStr);
-                    const dayName = i === 1 ? 'Сегодня' : i === 2 ? 'Завтра' : dayNames[d.getDay()];
-                    const formattedDate = `${d.getDate()} ${monthNames[d.getMonth()]}`;
-                    const activeClass = selectedDayIndex === i ? 'active' : '';
-
-                    html += `
-                        <div class="day-tab ${activeClass}" data-index="${i}">
-                            <div class="day-name">${dayName}</div>
-                            <div class="day-date">${formattedDate}</div>
-                        </div>
-                    `;
-                }
-                daysContainer.innerHTML = html;
-
-                document.querySelectorAll('.day-tab').forEach(tab => {
-                    tab.addEventListener('click', (e) => {
-                        selectedDayIndex = parseInt(e.currentTarget.dataset.index);
-                        renderDaysTabs();
-                        renderPressureChart();
-                        renderDay(selectedDayIndex);
-                    });
-                });
-            }
-
-            function renderPressureChart() {
-                if (!weatherData || !weatherData.hourly || !weatherData.hourly.surface_pressure) return;
-                
-                const cc = document.getElementById('chart-card');
-                if (cc) cc.style.display = 'block';
-                const pressures = weatherData.hourly.surface_pressure;
-                
-                let dayPressures = [];
-                for (let i = 1; i <= 5; i++) {
-                    const idx = i * 24 + 12;
-                    if (idx < pressures.length) {
-                        dayPressures.push(Math.round(pressures[idx] * 0.750062));
-                    }
-                }
-
-                if (dayPressures.length === 0) return;
-
-                const minP = Math.min(...dayPressures);
-                const maxP = Math.max(...dayPressures);
-                const cr = document.getElementById('chart-range');
-                if (cr) cr.textContent = `${minP} – ${maxP} мм`;
-
-                const svg = document.getElementById('pressure-svg');
-                if (!svg) return;
-                const width = 300;
-                const height = 60;
-                const paddingX = 30;
-                const paddingY = 15;
-                const usableWidth = width - paddingX * 2;
-                const usableHeight = height - paddingY * 2;
-
-                const rangeP = maxP - minP || 1;
-
-                let points = [];
-                dayPressures.forEach((p, i) => {
-                    const dayIdx = i + 1;
-                    const x = paddingX + (i / (dayPressures.length - 1)) * usableWidth;
-                    const y = height - paddingY - ((p - minP) / rangeP) * usableHeight;
-                    points.push({ x, y, p, dayIdx });
-                });
-
-                let pathD = `M ${points[0].x} ${points[0].y}`;
-                for (let i = 1; i < points.length; i++) {
-                    pathD += ` L ${points[i].x} ${points[i].y}`;
-                }
-
-                let svgContent = `
-                    <path d="${pathD}" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-                `;
-
-                points.forEach((pt) => {
-                    const active = selectedDayIndex === pt.dayIdx;
-                    const r = active ? 5 : 3.5;
-                    const fill = active ? '#f59e0b' : '#38bdf8';
-                    svgContent += `
-                        <circle cx="${pt.x}" cy="${pt.y}" r="${r}" fill="${fill}" stroke="#1e293b" stroke-width="2" style="cursor: pointer;" onclick="selectDayFromChart(${pt.dayIdx})"/>
-                        <text x="${pt.x}" y="${pt.y - 8}" fill="${active ? '#f59e0b' : '#94a3b8'}" font-size="9" font-weight="${active ? 'bold' : 'normal'}" text-anchor="middle">${pt.p}</text>
-                    `;
-                });
-
-                svg.innerHTML = svgContent;
-            }
-
-            window.selectDayFromChart = function(index) {
-                selectedDayIndex = index;
-                renderDaysTabs();
-                renderPressureChart();
-                renderDay(selectedDayIndex);
-            };
-
-            function calculateBite(fish, weather, tod = 'day') {
-                const season = getSeason().key;
-                let base = fish.baseActivity[season];
-
-                if (fish.redbook && season === 'winter') {
-                    base -= 10;
-                }
-
-                if (fish.id === 'pike' || fish.id === 'perch' || fish.id === 'dace') {
-                    if (tod === 'morning') base += 18;
-                    else if (tod === 'day') base += 12;
-                    else if (tod === 'evening') base += 5;
-                    else if (tod === 'night') base -= 45;
-                } else if (fish.id === 'roach' || fish.id === 'minnow' || fish.id === 'ide') {
-                    if (tod === 'morning') base += 18;
-                    else if (tod === 'evening') base += 22;
-                    else if (tod === 'day') base += 10;
-                    else if (tod === 'night') base -= 50;
-                } else if (fish.id === 'rotan') {
-                    if (tod === 'day' || tod === 'morning') base += 25;
-                    else if (tod === 'evening') base += 10;
-                    else base -= 20;
-                } else if (fish.id === 'burbot' || fish.id === 'taimen') {
-                    if (tod === 'night') base += 30;
-                    else if (tod === 'evening') base += 20;
-                    else if (tod === 'morning') base -= 10;
-                    else base -= 50;
-                } else if (fish.id === 'zander' || fish.id === 'bream' || fish.id === 'muksun') {
-                    if (tod === 'evening') base += 22;
-                    else if (tod === 'night') base += 18;
-                    else if (tod === 'morning') base += 10;
-                    else if (tod === 'day') base -= 25;
-                } else if (fish.id === 'crucian' || fish.id === 'carp' || fish.id === 'sterlet' || fish.id === 'sturgeon' || fish.id === 'kostryuk') {
-                    if (season === 'winter') {
-                        base = 8;
-                    } else {
-                        if (tod === 'morning' || tod === 'evening') base += 20;
-                        else if (tod === 'day') base += 10;
-                        else base -= 30;
-                    }
-                }
-
-                if (weather) {
-                    if (Math.abs(weather.pressureDelta) <= 2) {
-                        base += 8;
-                    } else if (Math.abs(weather.pressureDelta) > 4) {
-                        base -= 22;
-                    }
-
-                    if (weather.windSpeed > 8) {
-                        base -= 15;
-                    }
-
-                    if (['Ю', 'ЮЗ', 'З'].includes(weather.windDirName)) {
-                        base += 6;
-                    } else if (['С', 'СВ', 'В'].includes(weather.windDirName)) {
-                        base -= 10;
-                    }
-
-                    if (season === 'winter' && weather.temp < -25) {
-                        base -= 18;
-                    }
-
-                    if (weather.moon.name === 'Полнолуние' || weather.moon.name === 'Новолуние') {
-                        if (fish.type === 'predator') base += 10;
-                    }
-                }
-
-                return Math.max(5, Math.min(100, Math.round(base)));
-            }
-
-            function renderDay(dayIndex) {
-                if (!weatherData || !weatherData.daily) return;
-                selectedDayIndex = dayIndex;
-
-                const daily = weatherData.daily;
-                const dateStr = daily.time[dayIndex];
-                const dateObj = new Date(dateStr);
-
-                const tempMax = daily.temperature_2m_max[dayIndex];
-                const tempMin = daily.temperature_2m_min[dayIndex];
-                const avgTemp = Math.round((tempMax + tempMin) / 2 * 10) / 10;
-                
-                const windSpeedRaw = daily.wind_speed_10m_max[dayIndex];
-                const windSpeed = typeof windSpeedRaw === 'number' ? Math.round(windSpeedRaw * 10) / 10 : 3.0;
-                const windDirDeg = daily.wind_direction_10m_dominant[dayIndex];
-                const windDir = getWindDir(windDirDeg);
-
-                // Sunrise & Sunset
-                let sunriseStr = '--:--';
-                let sunsetStr = '--:--';
-                if (daily.sunrise && daily.sunrise[dayIndex]) {
-                    sunriseStr = daily.sunrise[dayIndex].split('T')[1] || '--:--';
-                }
-                if (daily.sunset && daily.sunset[dayIndex]) {
-                    sunsetStr = daily.sunset[dayIndex].split('T')[1] || '--:--';
-                }
-
-                // Cloud cover & Weather text (Fixed duplicate word bug)
-                let cloudCover = 50;
-                if (weatherData.hourly && weatherData.hourly.cloud_cover) {
-                    const ccArr = weatherData.hourly.cloud_cover;
-                    const idx = dayIndex * 24 + 12;
-                    if (idx < ccArr.length) cloudCover = ccArr[idx];
-                }
-
-                let weatherText = 'Ясно';
-                if (cloudCover > 80) weatherText = `Пасмурно (${cloudCover}%)`;
-                else if (cloudCover >= 40) weatherText = `Облачно с прояснениями (${cloudCover}%)`;
-                else if (cloudCover >= 15) weatherText = `Малооблачно (${cloudCover}%)`;
-                else weatherText = `Ясно (${cloudCover}%)`;
-
-                let waterTempText = avgTemp < 0 ? '~0 °C (ледостав)' : `${Math.max(1, Math.round(avgTemp * 0.4 + 4))} °C`;
-
-                let pressureMm = 760;
-                let pressureDelta = 0;
-                if (weatherData.hourly && weatherData.hourly.surface_pressure) {
-                    const pressures = weatherData.hourly.surface_pressure;
-                    const targetHourIdx = dayIndex * 24 + 12;
-                    const idx = Math.min(targetHourIdx, pressures.length - 1);
-                    const pressureHpa = pressures[idx];
-                    pressureMm = Math.round(pressureHpa * 0.750062);
-
-                    const prevIdx = Math.max(0, idx - 24);
-                    const prevPressureHpa = pressures[prevIdx];
-                    const prevPressureMm = prevPressureHpa * 0.750062;
-                    pressureDelta = Math.round((pressureHpa * 0.750062 - prevPressureMm) * 10) / 10;
-                }
-
-                const moon = getMoonPhase(dateObj);
-
-                const ct = document.getElementById('curr-temp');
-                if (ct) ct.textContent = `${avgTemp > 0 ? '+' : ''}${avgTemp}°C`;
-                const wp = document.getElementById('w-pressure');
-                if (wp) wp.textContent = `${pressureMm} мм рт. ст.`;
-
-                const trendEl = document.getElementById('w-trend');
-                if (trendEl) {
-                    if (Math.abs(pressureDelta) <= 2) {
-                        trendEl.textContent = `→ Стабильное (${pressureDelta > 0 ? '+' : ''}${pressureDelta})`;
-                        trendEl.style.color = 'var(--success)';
-                    } else if (pressureDelta > 2) {
-                        trendEl.textContent = `↗ Рост (+${pressureDelta})`;
-                        trendEl.style.color = 'var(--warning)';
-                    } else {
-                        trendEl.textContent = `↘ Падение (${pressureDelta})`;
-                        trendEl.style.color = 'var(--danger)';
-                    }
-                }
-
-                const ww = document.getElementById('w-wind');
-                if (ww) ww.textContent = `${windSpeed} м/с, ${windDir.name} ${windDir.arrow}`;
-                const wm = document.getElementById('w-moon');
-                if (wm) wm.textContent = `${moon.icon} ${moon.name} (${moon.illumination}%)`;
-
-                const wsw = document.getElementById('w-sun-water');
-                if (wsw) wsw.textContent = `Восход ${sunriseStr} • Закат ${sunsetStr} | Вода: ${waterTempText}`;
-
-                const wcl = document.getElementById('w-clouds');
-                if (wcl) wcl.textContent = weatherText;
-
-                const lc = document.getElementById('loc-coords');
-                if (lc) lc.textContent = `${currentCity.lat.toFixed(2)}° с.ш., ${currentCity.lon.toFixed(2)}° в.д.`;
-                const lt = document.getElementById('loc-title');
-                if (lt) lt.textContent = currentCity.name;
-
-                const dayWeather = {
-                    temp: avgTemp,
-                    pressure: pressureMm,
-                    pressureDelta: pressureDelta,
-                    windSpeed: windSpeed,
-                    windDirName: windDir.name,
-                    moon: moon
-                };
-
-                renderBestFishToday(dayWeather);
-                renderFishList(dayWeather);
-            }
-
-            function renderBestFishToday(dayWeather) {
-                const season = getSeason();
-                const container = document.getElementById('best-fish-today');
-                const listContainer = document.getElementById('best-fish-list');
-                if (!container || !listContainer) return;
-
-                const allowedFish = fishData.filter(fish => {
-                    if (!fish.redbook) return true;
-                    if (fish.id === 'muksun') return true;
-                    return false;
-                });
-
-                const evaluated = allowedFish.map(fish => {
-                    const biteM = calculateBite(fish, dayWeather, 'morning');
-                    const biteD = calculateBite(fish, dayWeather, 'day');
-                    const biteE = calculateBite(fish, dayWeather, 'evening');
-                    const biteN = calculateBite(fish, dayWeather, 'night');
-
-                    const times = [
-                        { name: 'Утром', val: biteM },
-                        { name: 'Днём', val: biteD },
-                        { name: 'Вечером', val: biteE },
-                        { name: 'Ночью', val: biteN }
-                    ];
-                    times.sort((a, b) => b.val - a.val);
-                    const peak = times[0];
-
-                    return {
-                        fish,
-                        peakVal: peak.val,
-                        peakTime: peak.name
-                    };
-                });
-
-                evaluated.sort((a, b) => b.peakVal - a.peakVal);
-                const top3 = evaluated.slice(0, 3);
-
-                if (top3.length === 0) {
-                    container.style.display = 'none';
-                    return;
-                }
-
-                container.style.display = 'block';
-                listContainer.innerHTML = top3.map((item, idx) => {
-                    const fish = item.fish;
-                    const emblem = fishEmblems[fish.id] || { file: '', monogram: fish.name[0] };
-                    
-                    const todIcons = { 'Утром': '🌅', 'Днём': '☀️', 'Вечером': '🌇', 'Ночью': '🌙' };
-                    const tIcon = todIcons[item.peakTime] || '☀️';
-
-                    let reason = `стабильное давление и комфортный ветер`;
-                    if (Math.abs(dayWeather.pressureDelta) <= 2) {
-                        reason = `стабильное давление (${dayWeather.pressure} мм) и слабый ветер (${dayWeather.windSpeed} м/с) провоцируют выход рыбы`;
-                    } else if (dayWeather.pressureDelta > 2) {
-                        reason = `растущее давление (+${dayWeather.pressureDelta} мм) заставляет хищника активно кормиться у бровок`;
-                    } else {
-                        reason = `падение давления компенсируется хорошим прогревом и активностью в точке`;
-                    }
-
-                    if (fish.type === 'predator') {
-                        reason = `${fish.name} (${item.peakVal}%): ${reason} на бровках.`;
-                    } else {
-                        reason = `${fish.name} (${item.peakVal}%): ${reason} на прикормленных точках.`;
-                    }
-
-                    return `
-                        <div style="display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.03); padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border);">
-                            <div class="fish-emblem" style="width: 56px; height: 32px; border-radius: 6px;">
-                                <img src="${emblem.file}" alt="${fish.name}" onerror="handleImgError(this)">
-                                <div class="monogram-fallback" style="font-size:0.7rem;">${emblem.monogram}</div>
-                            </div>
-                            <div style="flex-grow: 1; font-size: 0.8rem;">
-                                <div style="display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 2px;">
-                                    <span>${idx + 1}. ${fish.name}</span>
-                                    <span style="color: var(--success);">${item.peakVal}% ${tIcon}</span>
-                                </div>
-                                <div style="color: var(--text-muted); font-size: 0.75rem; line-height: 1.3;">${reason}</div>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-            }
-
-            function getActivityStatus(percent) {
-                if (percent >= 75) return { text: 'ЖОР 🔥', color: 'var(--success)' };
-                if (percent >= 40) return { text: 'СРЕДНЕ ⚡', color: 'var(--warning)' };
-                return { text: 'ПЛОХО 💤', color: 'var(--danger)' };
-            }
-
-            function generateAdvice(fish, weather) {
-                let adviceList = [];
-
-                if (fish.redbook) {
-                    adviceList.push(`⚠️ ${fish.redbook}`);
-                }
-
-                if (weather.windSpeed > 8) {
-                    adviceList.push(`💨 Сильный ветер (${weather.windSpeed} м/с, ${weather.windDirName}): ищите тихие заливы, закоряженные участки или утяжеляйте оснастку.`);
-                } else if (['С', 'СВ', 'В'].includes(weather.windDirName)) {
-                    adviceList.push(`🌬 Ветер ${weather.windSpeed} м/с (${weather.windDirName}) — холодный румбический, клёв может быть капризным, держитесь укрытых бровок.`);
-                } else {
-                    adviceList.push(`🌬 Ветер ${weather.windSpeed} м/с (${weather.windDirName}) — благоприятное направление, способствующее активности рыбы.`);
-                }
-
-                if (Math.abs(weather.pressureDelta) <= 2) {
-                    adviceList.push(`⚖ Давление стабильное (${weather.pressure} мм, суточный перепад ${weather.pressureDelta > 0 ? '+' : ''}${weather.pressureDelta}): отличные условия для клёва.`);
-                } else if (weather.pressureDelta > 2) {
-                    adviceList.push(`📈 Давление растет (+${weather.pressureDelta} мм): рыба активна у бровок.`);
-                } else {
-                    adviceList.push(`📉 Давление падает (${weather.pressureDelta} мм): делайте проводку плавной, рыба у дна.`);
-                }
-
-                if (fish.id === 'pike') {
-                    adviceList.push(`🎯 Для щуки используйте крупные балансиры или живца на жерлицах.`);
-                } else if (fish.id === 'perch') {
-                    adviceList.push(`🎯 Окунь отзывчив на активную игру блесной с докормом.`);
-                } else if (fish.id === 'zander') {
-                    adviceList.push(`🎯 Ищите глубокие бровки и используйте тяжелые вибы.`);
-                } else if (fish.id === 'roach' || fish.id === 'bream' || fish.id === 'dace' || fish.id === 'ide') {
-                    adviceList.push(`🎯 Для язя эффективны насадки растительного и животного происхождения (горох, кукуруза, червь, майский жук) на утренней и вечерней зорьках.`);
-                } else if (fish.id === 'rotan') {
-                    adviceList.push(`🎯 Ротан отлично берёт на мормышку с кусочком сала или мяса.`);
-                } else if (fish.id === 'burbot' || fish.id === 'taimen') {
-                    adviceList.push(`🎯 Активен в сумерках и ночью. Используйте тяжелые донные снасти.`);
-                } else {
-                    adviceList.push(`🎯 Для вида (${fish.name}) учитывайте сезонные ограничения и деликатные снасти.`);
-                }
-
-                return adviceList.join('<br>• ');
-            }
-
-            window.handleImgError = function(img) {
-                img.style.display = 'none';
-                const fallback = img.nextElementSibling;
-                if (fallback) fallback.style.display = 'block';
-            };
-
-            function renderFishList(dayWeather) {
-                const season = getSeason();
-                const cs = document.getElementById('current-season');
-                if (cs) cs.textContent = season.name;
-
-                const filtered = fishData.filter(fish => {
-                    if (activeFilter === 'core') return fish.group === 'core';
-                    if (activeFilter === 'siberian') return fish.group === 'siberian';
-                    if (activeFilter === 'predator') return fish.type === 'predator';
-                    if (activeFilter === 'peace') return fish.type === 'peace';
-                    if (activeFilter === 'redbook') return !!fish.redbook;
-                    return true; // 'all'
-                });
-
-                const container = document.getElementById('fish-list');
-                if (!container) return;
-
-                container.innerHTML = filtered.map(fish => {
-                    const biteM = calculateBite(fish, dayWeather, 'morning');
-                    const biteD = calculateBite(fish, dayWeather, 'day');
-                    const biteE = calculateBite(fish, dayWeather, 'evening');
-                    const biteN = calculateBite(fish, dayWeather, 'night');
-
-                    const maxPeak = Math.max(biteM, biteD, biteE, biteN);
-                    
-                    let act = maxPeak;
-                    let tIcon = '☀️';
-
-                    if (selectedDayIndex === 1) {
-                        const currentHour = new Date().getHours();
-                        let currentTod = 'day';
-                        if (currentHour >= 5 && currentHour <= 11) { currentTod = 'morning'; tIcon = '🌅'; }
-                        else if (currentHour >= 12 && currentHour <= 16) { currentTod = 'day'; tIcon = '☀️'; }
-                        else if (currentHour >= 17 && currentHour <= 21) { currentTod = 'evening'; tIcon = '🌇'; }
-                        else { currentTod = 'night'; tIcon = '🌙'; }
-
-                        act = calculateBite(fish, dayWeather, currentTod);
-                    } else {
-                        if (maxPeak === biteM) tIcon = '🌅';
-                        else if (maxPeak === biteD) tIcon = '☀️';
-                        else if (maxPeak === biteE) tIcon = '🌇';
-                        else tIcon = '🌙';
-                    }
-
-                    const status = getActivityStatus(act);
-                    
-                    let typeBadge = fish.type === 'predator' ? '<span class="fish-badge badge-predator">Хищник</span>' : '<span class="fish-badge badge-peace">Мирная</span>';
-                    if (fish.redbook) {
-                        typeBadge += ' <span class="fish-badge badge-redbook">Охраняемый вид</span>';
-                    }
-
-                    const bestTime = fish.time[season.key];
-                    
-                    const emblem = fishEmblems[fish.id] || { file: '', monogram: fish.name[0] };
-                    const emblemClass = fish.type === 'predator' ? 'emblem-predator' : 'emblem-peace';
-                    
-                    let animClass = 'status-bad';
-                    let bubblesHtml = '';
-                    if (act >= 75) {
-                        animClass = 'status-jor';
-                        bubblesHtml = '<div class="bubble" style="width:5px; height:5px; left:20%; bottom:10%;"></div><div class="bubble" style="width:4px; height:4px; left:65%; bottom:15%; animation-delay: 0.7s;"></div><div class="bubble" style="width:6px; height:6px; left:40%; bottom:5%; animation-delay: 1.3s;"></div>';
-                    } else if (act >= 40) {
-                        animClass = 'status-medium';
-                    }
-
-                    const adviceText = generateAdvice(fish, dayWeather);
-                    const redbookNotice = fish.redbook ? `<div class="redbook-warning">${fish.redbook}</div>` : '';
-
-                    return `
-                        <div class="fish-card">
-                            <div class="fish-card-top">
-                                <div class="fish-emblem ${emblemClass} ${animClass}">
-                                    <img src="${emblem.file}" alt="${fish.name}" onerror="handleImgError(this)">
-                                    <div class="monogram-fallback">${emblem.monogram}</div>
-                                    ${bubblesHtml}
-                                </div>
-                                <div class="fish-info">
-                                    <div class="fish-header">
-                                        <div class="fish-name">${fish.name}</div>
-                                        <div style="font-weight: 700; color: ${status.color}; font-size: 0.85rem;">${act}% ${tIcon} — ${status.text}</div>
-                                    </div>
-                                    <div style="margin-bottom: 6px;">${typeBadge}</div>
-                                    <div class="activity-container">
-                                        <div class="activity-bar-bg">
-                                            <div class="activity-bar-fill" style="width: ${act}%; background-color: ${status.color};"></div>
-                                        </div>
-                                    </div>
-                                    <div class="tod-grid">
-                                        <div class="tod-item"><span class="tod-label">🌅 Утро</span><span class="tod-val" style="color:${biteM>=75?'var(--success)':biteM>=40?'var(--warning)':'var(--text-muted)'}">${biteM}%</span></div>
-                                        <div class="tod-item"><span class="tod-label">☀️ День</span><span class="tod-val" style="color:${biteD>=75?'var(--success)':biteD>=40?'var(--warning)':'var(--text-muted)'}">${biteD}%</span></div>
-                                        <div class="tod-item"><span class="tod-label">🌇 Вечер</span><span class="tod-val" style="color:${biteE>=75?'var(--success)':biteE>=40?'var(--warning)':'var(--text-muted)'}">${biteE}%</span></div>
-                                        <div class="tod-item"><span class="tod-label">🌙 Ночь</span><span class="tod-val" style="color:${biteN>=75?'var(--success)':biteN>=40?'var(--warning)':'var(--text-muted)'}">${biteN}%</span></div>
-                                    </div>
-                                    <div class="fish-details">
-                                        <div>Лучшее время: <span>${bestTime}</span></div>
-                                        <div>Глубина: <span>${fish.depth}</span> | Наживка: <span>${fish.bait}</span></div>
-                                    </div>
-                                    ${redbookNotice}
-                                </div>
-                            </div>
-                            <div class="advice-section">
-                                <button class="advice-btn" onclick="toggleAdvice('${fish.id}')">
-                                    🪝 Совет дня под прогноз
-                                </button>
-                                <div class="advice-content" id="advice-${fish.id}">
-                                    • ${adviceText}
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-            }
-
-            window.toggleAdvice = function(fishId) {
-                const el = document.getElementById(`advice-${fishId}`);
-                if (el) {
-                    el.classList.toggle('open');
-                }
-            };
-
-            // Map toggle with invalidateSize fix
-            const mapToggleBtn = document.getElementById('map-toggle-btn');
-            const mapContainer = document.getElementById('map-container');
-            if (mapToggleBtn && mapContainer) {
-                mapToggleBtn.addEventListener('click', () => {
-                    mapContainer.classList.toggle('open');
-                    if (mapContainer.classList.contains('open')) {
-                        setTimeout(() => {
-                            initMap();
-                            if (mapInstance) mapInstance.invalidateSize();
-                        }, 150);
-                    }
-                });
-            }
-
-            // Tooltip interaction for Pressure trend
-            const tooltipBtn = document.getElementById('info-tooltip-btn');
-            const tooltipBox = document.getElementById('pressure-tooltip');
-
-            if (tooltipBtn && tooltipBox) {
-                tooltipBtn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    tooltipBox.classList.toggle('show');
-                });
-            }
-
-            document.addEventListener('click', () => {
-                if (tooltipBox) tooltipBox.classList.remove('show');
-            });
-
-            // Sources modal interaction
-            const compassBtn = document.getElementById('compass-btn');
-            const sourcesModal = document.getElementById('sources-modal');
-            const modalCloseBtn = document.getElementById('modal-close-btn');
-
-            if (compassBtn && sourcesModal) {
-                compassBtn.addEventListener('click', () => {
-                    sourcesModal.classList.add('show');
-                });
-            }
-
-            if (modalCloseBtn && sourcesModal) {
-                modalCloseBtn.addEventListener('click', () => {
-                    sourcesModal.classList.remove('show');
-                });
-            }
-
-            if (sourcesModal) {
-                sourcesModal.addEventListener('click', (e) => {
-                    if (e.target === sourcesModal) {
-                        sourcesModal.classList.remove('show');
-                    }
-                });
-            }
-
-            // Event Listeners
-            const searchInput = document.getElementById('city-search');
-            let searchTimeout;
-
-            if (searchInput) {
-                searchInput.addEventListener('input', (e) => {
-                    clearTimeout(searchTimeout);
-                    searchTimeout = setTimeout(() => searchCities(e.target.value), 300);
-                });
-            }
-
-            const sugBox = document.getElementById('suggestions');
-            if (sugBox) {
-                sugBox.addEventListener('click', (e) => {
-                    const item = e.target.closest('.suggestion-item');
-                    if (!item) return;
-                    currentCity = {
-                        name: item.dataset.name,
-                        lat: parseFloat(item.dataset.lat),
-                        lon: parseFloat(item.dataset.lon)
-                    };
-                    if (searchInput) searchInput.value = currentCity.name;
-                    sugBox.style.display = 'none';
-                    fetchWeather(currentCity.lat, currentCity.lon);
-                });
-            }
-
-            document.addEventListener('click', (e) => {
-                if (!e.target.closest('.search-container')) {
-                    if (sugBox) sugBox.style.display = 'none';
-                }
-            });
-
-            document.querySelectorAll('.filter-btn').forEach(btn => {
-                btn.addEventListener('click', (e) => {
-                    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-                    e.target.classList.add('active');
-                    activeFilter = e.target.dataset.filter;
-                    renderDay(selectedDayIndex);
-                });
-            });
-
-            // Initial load
-            fetchWeather(currentCity.lat, currentCity.lon);
-
-        } catch (err) {
-            console.error("Critical error in FishApp script:", err);
-            const fl = document.getElementById('fish-list');
-            if (fl) fl.innerHTML = `<div class="error-msg">Ошибка инициализации скрипта: ${err.message}</div>`;
-        }
-    async function fetchWaterName(lat, lon) {
-  const inp = document.querySelector('input[type="text"]');
-  try {
-    const q = '[out:json][timeout:5];nwr(around:500,' + lat + ',' + lon + ')["name"][~"^(waterway|natural)$"~"^(river|water|stream)$"];out tags;';
-    const ov = await (await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q))).json();
-    if (ov.elements && ov.elements.length) {
-      const river = ov.elements.find(x => x.tags.waterway === 'river') || ov.elements[0];
-      if (inp && river.tags.name) { inp.value = river.tags.name + ' (' + lat.toFixed(2) + '°, ' + lon.toFixed(2) + '°)'; return; }
-    }
-  } catch(e) {}
-  try {
-    const d = await (await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + lat + '&lon=' + lon + '&zoom=14&accept-language=ru')).json();
-    const a = d.address || {};
-    const name = a.water || a.river || a.lake || d.name || a.suburb || a.town || a.village;
-    if (inp && name) inp.value = name + ' (' + lat.toFixed(2) + '°, ' + lon.toFixed(2) + '°)';
-  } catch(e) {}
+<header>
+<h1>🎣 КлёвПрогноз</h1>
+<div class="hr">
+<button id="dl-html" class="cbtn" title="Скачать HTML">⬇ Скачать</button>
+<span id="streak-chip" title="Серия дней подряд">🔥 0</span>
+<span id="current-season" style="font-size:.8rem;color:var(--mut)">—</span>
+<div class="cbtn" id="compass-btn" title="Источники">🧭</div>
+</div>
+</header>
+<div id="toast-container"></div>
+<div class="mo" id="sources-modal">
+<div class="modc">
+<div class="modt">🧭 Источники</div>
+<div class="modb">
+<div><strong>Погода:</strong> Open-Meteo</div>
+<div><strong>Вода:</strong> скользящее среднее 7 дней + инерция, подлёдный минимум +0.5°C</div>
+<div><strong>Луна:</strong> фаза и % освещённости</div>
+<div><strong>Клёв:</strong> строгая ихтиологическая модель</div>
+</div>
+<button class="modcl" id="modal-close-btn">Понятно</button>
+</div>
+</div>
+<div class="mo" id="diary-modal">
+<div class="modc" style="max-width:440px;max-height:85vh;overflow-y:auto">
+<div class="modt">📔 Дневник рыболова</div>
+<div id="diary-stats" style="font-size:.85rem;color:var(--mut);text-align:center;margin-bottom:12px"></div>
+<div class="dgrid" id="diary-grid"></div>
+<div style="display:flex;gap:6px;margin-top:8px">
+<button id="diary-export" class="sdl" style="flex:1;background:#0ea5e9">📥 Экспорт JSON</button>
+<button id="diary-clear" class="sdl" style="flex:1;background:#ef4444">🗑 Очистить</button>
+</div>
+<button class="modcl" id="diary-close">Закрыть</button>
+</div>
+</div>
+<div class="sc">
+<input type="text" id="city-search" class="si" placeholder="Поиск города..." autocomplete="off">
+<div id="suggestions" class="sg"></div>
+</div>
+<div style="margin-bottom:12px"><button class="mbtn" id="map-toggle-btn">🗺️ Карта</button></div>
+<div class="mc" id="map-container"><div id="leaflet-map"></div></div>
+<div id="best-fish-today" class="cc" style="display:none">
+<div class="ct" style="font-weight:700;color:var(--acc)"><span>🏆 Лучший клёв дня</span></div>
+<div id="best-fish-list" style="display:flex;flex-direction:column;gap:8px"></div>
+</div>
+<div class="dt" id="days-tabs"></div>
+<div class="cc" id="chart-card" style="display:none">
+<div class="ct"><span>📉 Давление (5 дней)</span><span id="chart-range" style="color:var(--acc)">--</span></div>
+<div style="width:100%;height:65px"><svg id="pressure-svg" viewBox="0 0 300 60" style="width:100%;height:100%;overflow:visible"></svg></div>
+</div>
+<div class="wc" id="weather-card">
+<div class="wh">
+<div><div class="ln" id="loc-title">Томск</div><div style="font-size:.75rem;color:var(--mut)" id="loc-coords">--</div></div>
+<div class="ctemp" id="curr-temp">--°C</div>
+</div>
+<div class="wg">
+<div class="wi">Давление: <span id="w-pressure">-- мм</span></div>
+<div class="wi">Тренд: <span id="w-trend">--</span><span class="ii" id="info-tooltip-btn">?</span>
+<div class="tb" id="pressure-tooltip">Динамика за 24 ч:<br>• → Стабильное (±2 мм) — рыба кормится.<br>• ↗↘ Скачок >5 мм — рыба у дна.</div>
+</div>
+<div class="wi">Ветер: <span id="w-wind">-- м/с</span></div>
+<div class="wi">Луна: <span id="w-moon">--</span></div>
+<div class="wi" style="grid-column:span 2">Солнце и вода: <span id="w-sun-water">--</span></div>
+<div class="wi" style="grid-column:span 2">Погода: <span id="w-clouds">--</span></div>
+</div>
+</div>
+<div id="msb">
+<div class="sh">
+<strong>🎣 Онлайн-разведка клёва</strong>
+<div class="sh-btns">
+<button id="btn-mute" title="Звук">🔊</button>
+<a href="#" class="sdl" onclick="event.preventDefault();alert('Демо 😉')">⬇</a>
+</div>
+</div>
+<div class="sgr">
+<select id="sim-tackle">
+<option value="float">Поплавок</option>
+<option value="feeder">Фидер</option>
+<option value="spin">Спиннинг</option>
+<option value="winter">Зимняя удочка</option>
+</select>
+<select id="sim-bait">
+<option value="worm">Червь / Опарыш</option>
+<option value="corn">Кукуруза / Тесто</option>
+<option value="lure">Воблер / Колебалка (лето)</option>
+<option value="mormyshka">Мормышка / Мотыль</option>
+<option value="vib">Блесна / Виб (раттлин)</option>
+</select>
+</div>
+<div class="scw"><canvas id="sim-canvas" width="408" height="180"></canvas></div>
+<div class="shd">
+<span id="sim-status">Выберите снасть и сделайте заброс</span>
+<button id="sim-action">Забросить</button>
+</div>
+<div class="sst">
+<div class="ss"><div class="ssl">Улов</div><div class="ssv" id="sim-caught">0</div></div>
+<div class="ss"><div class="ssl">Вес</div><div class="ssv" id="sim-weight">0.0 кг</div></div>
+<div class="ss"><div class="ssl">Сходы</div><div class="ssv" id="sim-missed">0</div></div>
+</div>
+<div style="background:rgba(0,0,0,.2);border-radius:8px;padding:8px;margin-top:8px;font-size:.72rem" id="tasks-box"></div>
+<div style="display:flex;gap:6px;margin-top:8px">
+<button id="btn-diary" class="sdl" style="flex:1;background:#6366f1">📔 Дневник</button>
+<button id="btn-trophy" class="sdl" style="flex:1;background:#fbbf24;color:#000">📸 Трофей</button>
+<button id="share-btn" class="sdl" style="flex:1;background:#0ea5e9">📋 Текст</button>
+</div>
+<div class="slg" id="sim-log"><div class="item">🐟 Удачи!</div></div>
+</div>
+<div class="flt">
+<button class="fbtn active" data-filter="all">Все (17)</button>
+<button class="fbtn" data-filter="predator">Хищник</button>
+<button class="fbtn" data-filter="peace">Мирная</button>
+</div>
+<div class="flist" id="fish-list">
+<div class="skel-card"><div class="skel skel-block"></div><div style="flex:1"><div class="skel skel-line" style="width:40%"></div><div class="skel skel-line" style="width:70%"></div><div class="skel skel-line" style="width:90%"></div></div></div>
+<div class="skel-card"><div class="skel skel-block"></div><div style="flex:1"><div class="skel skel-line" style="width:50%"></div><div class="skel skel-line" style="width:75%"></div><div class="skel skel-line" style="width:85%"></div></div></div>
+<div class="skel-card"><div class="skel skel-block"></div><div style="flex:1"><div class="skel skel-line" style="width:45%"></div><div class="skel skel-line" style="width:80%"></div><div class="skel skel-line" style="width:60%"></div></div></div>
+</div>
+<button id="btn-up" title="Наверх">↑</button>
+
+<script>
+try{
+const EMB={pike:['img/pike.png','Щ'],perch:['img/perch.png','О'],zander:['img/zander.png','С'],roach:['img/roach.png','П'],ide:['img/ide.png','Яз'],bream:['img/bream.png','Л'],crucian:['img/crucian.png','Кр'],carp:['img/carp.png','Кп'],burbot:['img/burbot.png','Н'],dace:['img/dace.png','Ел'],rotan:['img/rotan.png','Рт'],minnow:['img/minnow.png','Гл'],muksun:['img/muksun.png','Мк'],taimen:['img/taimen.png','Тм'],sterlet:['img/sterlet.png','Ст'],sturgeon:['img/sturgeon.png','Ос'],kostryuk:['img/kostryuk.png','Кс']};
+const FD=[
+{id:'pike',name:'Щука',type:'predator',group:'core',baseActivity:{winter:75,spring:90,summer:50,autumn:85},depth:'1.5-4м',bait:'Жерлицы, балансир, блесна',time:{winter:'9-11:30,15-17',spring:'7-10,16-19',summer:'5-8,19-21',autumn:'8-12,14-17'}},
+{id:'perch',name:'Окунь',type:'predator',group:'core',baseActivity:{winter:80,spring:85,summer:70,autumn:90},depth:'1-3м',bait:'Мормышка, блесна, балансир',time:{winter:'день, пик 10-14',spring:'8-11,15-18',summer:'4:30-8,18-20:30',autumn:'9-15'}},
+{id:'zander',name:'Судак',type:'predator',group:'core',baseActivity:{winter:65,spring:70,summer:80,autumn:75},depth:'4-9м',bait:'Балансир, виб, тюлька',time:{winter:'утро, сумерки 16-18',spring:'19-23,4-6',summer:'21-2 жор',autumn:'15-19'}},
+{id:'roach',name:'Плотва',type:'peace',group:'core',baseActivity:{winter:70,spring:85,summer:80,autumn:75},depth:'2-5м',bait:'Мормышка, тесто, опарыш',time:{winter:'10-15 с прикормом',spring:'9-13,16-18',summer:'6-9,17-19',autumn:'10-14'}},
+{id:'ide',name:'Язь',type:'peace',group:'core',baseActivity:{winter:35,spring:88,summer:82,autumn:78},depth:'1.5-4м',bait:'Горох, кукуруза, жук, мотыль',time:{winter:'11-14 вяло',spring:'6-10,17-21',summer:'5-9,18-21:30',autumn:'9-15'}},
+{id:'bream',name:'Лещ',type:'peace',group:'core',baseActivity:{winter:50,spring:80,summer:85,autumn:70},depth:'5-10м',bait:'Поплавок, мотыль, прикормка',time:{winter:'11-16 на ямах',spring:'8-12',summer:'20-3 ночь',autumn:'9-14'}},
+{id:'crucian',name:'Карась',type:'peace',group:'core',baseActivity:{winter:10,spring:60,summer:95,autumn:40},depth:'1-2.5м',bait:'Червь, опарыш, кукуруза',time:{winter:'клёва нет',spring:'10-16 в тёплых окнах',summer:'5-9,17-20',autumn:'11-14'}},
+{id:'carp',name:'Карп',type:'peace',group:'core',baseActivity:{winter:5,spring:50,summer:90,autumn:50},depth:'2-4м',bait:'Бойлы, кукуруза, червь',time:{winter:'спит',spring:'12-17',summer:'4-8,18-22',autumn:'10-15'}},
+{id:'burbot',name:'Налим',type:'predator',group:'core',baseActivity:{winter:95,spring:40,summer:10,autumn:85},depth:'3-7м',bait:'Стукалка, блесна с тюлькой',time:{winter:'ночь и сумерки 18-4',spring:'20-1',summer:'спячка',autumn:'19-2'}},
+{id:'dace',name:'Елец',type:'peace',group:'siberian',baseActivity:{winter:65,spring:85,summer:80,autumn:75},depth:'0.5-2м',bait:'Мормышка, опарыш, ручейник',time:{winter:'10-14 на струях',spring:'9-15',summer:'6-10,16-19',autumn:'10-15'}},
+{id:'rotan',name:'Ротан',type:'predator',group:'siberian',baseActivity:{winter:85,spring:80,summer:75,autumn:90},depth:'0.3-2м',bait:'Мормышка с салом, червь',time:{winter:'весь день',spring:'8-17',summer:'5-21',autumn:'9-16'}},
+{id:'minnow',name:'Гольян',type:'peace',group:'siberian',baseActivity:{winter:40,spring:80,summer:90,autumn:70},depth:'0.2-1м',bait:'Мелкий опарыш, тесто',time:{winter:'день на мелководье',spring:'10-16',summer:'7-19',autumn:'10-15'}},
+{id:'muksun',name:'Муксун',type:'peace',group:'siberian',redbook:'⚠️ Ограничение вылова',baseActivity:{winter:50,spring:70,summer:60,autumn:75},depth:'3-8м',bait:'Мушки, мормышка',time:{winter:'утро',spring:'8-12',summer:'6-10',autumn:'9-14'}},
+{id:'taimen',name:'Таймень',type:'predator',group:'siberian',redbook:'📕 Красная книга — поймал-отпусти',baseActivity:{winter:30,spring:75,summer:60,autumn:85},depth:'2-6м',bait:'Крупные воблеры, блёсны',time:{winter:'редко',spring:'7-11,17-20',summer:'4-7,20-22',autumn:'8-16'}},
+{id:'sterlet',name:'Стерлядь',type:'peace',group:'siberian',redbook:'📕 Красная книга — вылов запрещён',baseActivity:{winter:20,spring:60,summer:70,autumn:50},depth:'4-10м',bait:'Червь, донная снасть',time:{winter:'спит',spring:'10-15',summer:'21-3',autumn:'11-16'}},
+{id:'sturgeon',name:'Осётр сибирский',type:'peace',group:'siberian',redbook:'📕 Красная книга — вылов запрещён',baseActivity:{winter:10,spring:50,summer:65,autumn:45},depth:'5-15м',bait:'Донная снасть',time:{winter:'не активен',spring:'11-14',summer:'22-4',autumn:'12-15'}},
+{id:'kostryuk',name:'Кострюк (молодь осетра)',type:'peace',group:'siberian',redbook:'📕 Красная книга — запрещён',baseActivity:{winter:10,spring:50,summer:65,autumn:45},depth:'3-8м',bait:'Донная оснастка',time:{winter:'не активен',spring:'10-14',summer:'21-2',autumn:'11-15'}}
+];
+const FT={burbot:['c',-1,0,10,16],taimen:['c',-1,0,12,16],muksun:['c',-1,0,12,16],minnow:['c',0,5,15,20],sturgeon:['c',-1,2,14,20],kostryuk:['c',-1,2,14,20],crucian:['w',8,18,26,30,8],carp:['w',8,20,26,30,8],pike:['u',0,1,22,28,1],perch:['u',0,1,22,28,1],zander:['u',1,4,22,28,1],roach:['u',1,2,20,28,1],ide:['u',1,3,20,28,1],bream:['u',1,4,22,28,1],dace:['u',0,2,18,26,1],rotan:['u',0,3,24,30,0],sterlet:['u',4,8,22,26,1]};
+const TM={pike:[25,-10,25,-40],perch:[22,-5,22,-35],zander:[-20,-50,15,35],burbot:[-15,-55,25,35],roach:[22,-10,25,-50],ide:[22,-10,25,-50],bream:[8,-30,18,22],dace:[20,5,10,-40],rotan:[15,15,10,-25],minnow:[15,15,10,-30],muksun:[15,-10,12,-25],taimen:[18,-35,20,10],crucian:[20,-5,20,-40],carp:[18,-30,22,18],sterlet:[5,-25,15,25],sturgeon:[0,-25,15,25],kostryuk:[0,-25,15,25]};
+const FTK={pike:['spin','winter'],perch:['spin','float','winter'],zander:['spin','winter'],roach:['float','winter','feeder'],ide:['float','spin','feeder'],bream:['feeder','float'],crucian:['float','feeder'],carp:['feeder','float'],burbot:['feeder','winter'],dace:['float','winter'],rotan:['float','winter'],minnow:['float'],muksun:['winter','float'],taimen:['spin']};
+const FBT={pike:['lure','vib'],perch:['lure','worm','mormyshka','vib'],zander:['lure','vib'],roach:['worm','corn','mormyshka'],ide:['corn','worm','lure'],bream:['corn','worm'],crucian:['worm','corn'],carp:['corn','worm'],burbot:['worm','mormyshka'],dace:['mormyshka','worm'],rotan:['worm','mormyshka'],minnow:['worm','corn'],muksun:['mormyshka'],taimen:['lure']};
+const FWT={pike:[1,5],perch:[.1,.8],zander:[.7,3.5],roach:[.1,.5],ide:[.5,2.5],bream:[.5,3],crucian:[.2,1.5],carp:[1.5,8],burbot:[.8,4],dace:[.1,.3],rotan:[.05,.3],minnow:[.02,.1],muksun:[.5,3],taimen:[2,15]};
+const ESIZE={pike:[32,.33],perch:[38,.33],zander:[38,.33],roach:[24,.33],ide:[28,.33],bream:[30,.33],crucian:[34,.33],carp:[36,.33],burbot:[38,.33],dace:[26,.34],rotan:[24,.34],minnow:[42,.36],muksun:[30,.33],taimen:[38,.33],sterlet:[30,.33],sturgeon:[38,.33],kostryuk:[38,.33]};
+const ALL_NAMES=FD.map(f=>f.name);
+const prot=f=>!!(f.redbook&&/запрещ/.test(f.redbook));
+
+let city={name:'Томск',lat:56.4977,lon:84.9744},wdata=null,di=1,flt='all',mapI=null,mapM=null;
+let waterTempPerDay={};
+const $=id=>document.getElementById(id);
+
+function toast(msg,cls='',dur=2500){
+  const c=$('toast-container');if(!c)return;
+  const el=document.createElement('div');el.className='toast '+cls;el.textContent=msg;
+  c.appendChild(el);
+  requestAnimationFrame(()=>el.classList.add('show'));
+  setTimeout(()=>{el.classList.remove('show');setTimeout(()=>el.remove(),350)},dur);
 }
+
+// ===== STREAK =====
+const STREAK_KEY='klew_streak_v1';
+function checkStreak(){
+  try{
+    const today=new Date();today.setHours(0,0,0,0);
+    const tk=today.getTime();
+    let s=JSON.parse(localStorage.getItem(STREAK_KEY)||'{}');
+    if(!s.last){s={last:tk,count:1}}
+    else if(s.last===tk){}
+    else if(tk-s.last===86400000){s.count=(s.count||0)+1;s.last=tk}
+    else{s.count=1;s.last=tk}
+    localStorage.setItem(STREAK_KEY,JSON.stringify(s));
+    const el=$('streak-chip');
+    if(el)el.textContent='🔥 '+s.count;
+  }catch(e){}
+}
+
+// ===== ACHIEVEMENTS =====
+const ACH_KEY='klew_ach_v1';
+function loadAch(){try{return JSON.parse(localStorage.getItem(ACH_KEY)||'{}')}catch(e){return{}}}
+function saveAch(a){try{localStorage.setItem(ACH_KEY,JSON.stringify(a))}catch(e){}}
+function unlockAch(id,title){
+  const a=loadAch();
+  if(a[id])return;
+  a[id]=Date.now();saveAch(a);
+  toast('🏆 Достижение: '+title,'gold',3000);
+}
+
+// ===== DIARY + TASKS =====
+const DIARY_KEY='klew_diary_v1',TASKS_KEY='klew_tasks_v1',CHAL_KEY='klew_chal_v1';
+function todayKey(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+function loadDiary(){try{const d=JSON.parse(localStorage.getItem(DIARY_KEY));if(!d||typeof d!=='object')return{records:{},totalCaught:0,totalWeight:0,days:[],angler:''};if(!d.records)d.records={};if(!Array.isArray(d.days))d.days=[];if(!d.angler)d.angler='';return d}catch(e){return{records:{},totalCaught:0,totalWeight:0,days:[],angler:''}}}
+function saveDiary(d){try{localStorage.setItem(DIARY_KEY,JSON.stringify(d))}catch(e){}}
+function freshTasks(){return{date:todayKey(),tasks:[{id:'three',label:'Поймать 3 рыбы',done:false,count:0},{id:'pred',label:'Поймать хищника',done:false},{id:'big',label:'Поймать рыбу >1 кг',done:false}]}}
+function loadTasks(){try{const d=JSON.parse(localStorage.getItem(TASKS_KEY));if(!d||typeof d!=='object')return freshTasks();if(d.date!==todayKey())return freshTasks();if(!Array.isArray(d.tasks))return freshTasks();return d}catch(e){return freshTasks()}}
+function saveTasks(d){try{localStorage.setItem(TASKS_KEY,JSON.stringify(d))}catch(e){}}
+let DIARY=null,TASKS=null,CHALLENGE=null;
+function getDiary(){if(!DIARY)DIARY=loadDiary();return DIARY}
+function getTasks(){if(!TASKS)TASKS=loadTasks();else if(TASKS.date!==todayKey()){TASKS=freshTasks();saveTasks(TASKS)}return TASKS}
+
+function getDailyChallenge(){
+  if(CHALLENGE&&CHALLENGE.date===todayKey())return CHALLENGE;
+  try{
+    const stored=JSON.parse(localStorage.getItem(CHAL_KEY)||'null');
+    if(stored&&stored.date===todayKey()){CHALLENGE=stored;return CHALLENGE}
+  }catch(e){}
+  const seed=parseInt(todayKey().replace(/-/g,''),10);
+  const allowed=FD.filter(f=>!prot(f));
+  const idx=seed%allowed.length;
+  CHALLENGE={date:todayKey(),fishId:allowed[idx].id,fishName:allowed[idx].name,done:false};
+  try{localStorage.setItem(CHAL_KEY,JSON.stringify(CHALLENGE))}catch(e){}
+  return CHALLENGE;
+}
+
+function isNightBySun(daily,idx,dateObj){
+  try{
+    const sr=daily.sunrise?.[idx],ss=daily.sunset?.[idx];
+    if(!sr||!ss)throw 0;
+    const now=new Date();
+    const today=new Date();today.setHours(0,0,0,0);
+    const checkDate=new Date(dateObj);checkDate.setHours(0,0,0,0);
+    const mins=(checkDate.getTime()===today.getTime())?(now.getHours()*60+now.getMinutes()):12*60;
+    const srP=sr.split('T')[1].split(':').map(Number);
+    const ssP=ss.split('T')[1].split(':').map(Number);
+    const srM=srP[0]*60+srP[1],ssM=ssP[0]*60+ssP[1];
+    return mins<srM||mins>=ssM;
+  }catch(e){const h=new Date().getHours();return h<6||h>=21}
+}
+
+function calcSize(name,weight){
+  const map={'Щука':[32,.33],'Окунь':[38,.33],'Судак':[38,.33],'Карась':[34,.33],'Карп':[36,.33],'Лещ':[30,.33],'Плотва':[24,.33],'Язь':[28,.33],'Налим':[38,.33],'Таймень':[38,.33],'Елец':[26,.34],'Ротан':[24,.34],'Гольян':[42,.36],'Муксун':[30,.33],'Стерлядь':[30,.33],'Осётр':[38,.33],'Кострюк':[38,.33]};
+  for(const k in map)if(name&&name.includes(k))return Math.round(map[k][0]*Math.pow(weight,map[k][1]));
+  return Math.round(30*Math.pow(weight,.33));
+}
+
+function season(){const m=new Date().getMonth();if(m===11||m<=1)return{k:'winter',n:'Зима'};if(m<=4)return{k:'spring',n:'Весна'};if(m<=7)return{k:'summer',n:'Лето'};return{k:'autumn',n:'Осень'}}
+function moon(d){const r=new Date(2024,0,11),df=(d-r)/864e5,sy=29.5305877057,p=(df%sy)/sy,n=p<0?p+1:p,il=Math.round((1-Math.cos(n*2*Math.PI))/2*100);let nm,ic;if(n<.03||n>.97){nm='Новолуние';ic='🌑'}else if(n<.22){nm='Растущий серп';ic='🌒'}else if(n<.28){nm='1-я четверть';ic='🌓'}else if(n<.47){nm='Растущая';ic='🌔'}else if(n<.53){nm='Полнолуние';ic='🌕'}else if(n<.72){nm='Убывающая';ic='🌖'}else if(n<.78){nm='Посл. четверть';ic='🌗'}else{nm='Убывающий';ic='🌘'}return{nm,ic,il}}
+function wd(deg){if(deg==null||isNaN(deg))return{n:'',a:''};const d=[['С','↓'],['СВ','↙'],['В','←'],['ЮВ','↖'],['Ю','↑'],['ЮЗ','↗'],['З','→'],['СЗ','↘']];const i=Math.round(((deg%360+360)%360)/45)%8;return{n:d[i][0],a:d[i][1]}}
+
+function computeWaterTempForDay(daily,hourly,dayIdx){
+  try{
+    const temps=hourly?.temperature_2m||[];
+    if(!temps.length)throw 0;
+    const centerH=dayIdx*24+12;
+    const startH=Math.max(0,centerH-84);
+    const endH=Math.min(temps.length,centerH+84);
+    let sum=0,n=0;
+    for(let i=startH;i<endH;i++){const v=temps[i];if(Number.isFinite(v)){sum+=v;n++}}
+    if(!n)throw 0;
+    const avg=sum/n;
+    const s=season().k;
+    let w;
+    if(s==='winter')w=Math.max(.5,Math.min(4,avg*.3+2));
+    else if(s==='summer')w=Math.max(12,Math.min(27,avg-2));
+    else w=Math.max(2,Math.min(24,avg));
+    return Math.round(w*10)/10;
+  }catch(e){return 6}
+}
+
+function tf(id,wt){const p=FT[id];if(!p)return 1;if(!Number.isFinite(wt))return 1;const[cl,mn,o1,o2,mx,hb]=p;if(cl==='w'&&hb&&wt<hb){const t=Math.max(0,Math.min(1,(wt-(hb-3))/3));return t*.03}if(wt<mn||wt>mx)return 0;if(wt>=o1&&wt<=o2)return 1;if(wt<o1){const t=(wt-mn)/(o1-mn);return cl==='w'?t*t:t}const t=(mx-wt)/(mx-o2);return cl==='w'?t*t:t}
+
+function calc(f,w,tod='day'){
+  const s=season().k,m=new Date().getMonth();
+  const wt=Number.isFinite(w?.waterTemp)?w.waterTemp:((w?.temp>0)?Math.max(2,w.temp*.4+4):1);
+  const tfv=tf(f.id,wt);
+  if(tfv===0)return 0;
+  let b=f.baseActivity[s];
+  const md=TM[f.id];
+  const tIdx=tod==='morning'?0:tod==='day'?1:tod==='evening'?2:3;
+  b=Math.max(0,b+(md?md[tIdx]:0));
+  let r=b*tfv;
+  const p=FT[f.id];
+  if(p&&p[5]&&(m===0||m===1))r*=.65;
+  if(wt>26)r*=Math.max(.4,1-(wt-26)*.08);
+  const dp=Math.abs(w?.pressureDelta||0);
+  if(dp>5)r*=Math.max(.5,.6-(dp-5.1)*.015);
+  const tk=FTK[f.id]||[];
+  if(tk.some(t=>t==='float'||t==='spin')){
+    const ws=w?.windSpeed||0;
+    if(ws>9)r*=Math.max(.55,.65-(ws-9)*.02);
+    const prSum=w?.precipitation||0;
+    if(prSum>10)r*=Math.max(.55,.7-(prSum-10)*.008);
+  }
+  if(w?.currentPrecip>2)r*=Math.max(.7,1-(w.currentPrecip-2)*.05);
+  const wdir=w?.windDirName||'';
+  if(['Ю','ЮЗ','З'].includes(wdir))r*=1.05;else if(['С','СВ','В'].includes(wdir))r*=.92;
+  return Math.max(0,Math.min(100,Math.round(r)));
+}
+
+function cacheKey(lat,lon){return `klew_w_${lat.toFixed(2)}_${lon.toFixed(2)}_${new Date().toISOString().slice(0,13)}`}
+async function fetchW(lat,lon){
+  try{
+    const key=cacheKey(lat,lon);
+    let data=null;
+    try{const c=sessionStorage.getItem(key);if(c)data=JSON.parse(c)}catch(e){}
+    if(!data){
+      const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,surface_pressure,wind_speed_10m,wind_direction_10m,precipitation&hourly=temperature_2m,surface_pressure,cloud_cover&daily=temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_direction_10m_dominant,precipitation_sum,sunrise,sunset&wind_speed_unit=ms&timezone=auto&past_days=1&forecast_days=5`;
+      const r=await fetch(u);
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      data=await r.json();
+      try{sessionStorage.setItem(key,JSON.stringify(data))}catch(e){}
+    }
+    wdata=data;
+    waterTempPerDay={};
+    for(let i=1;i<=5;i++){
+      if(i<wdata.daily.time.length){waterTempPerDay[i]=computeWaterTempForDay(wdata.daily,wdata.hourly,i)}
+    }
+    di=1;
+    renderTabs();renderChart();renderDay(di);
+    if(mapI){mapI.setView([lat,lon],mapI.getZoom());if(mapM)mapM.setLatLng([lat,lon])}
+  }catch(e){
+    console.error(e);
+    const fl=$('fish-list');
+    if(fl)fl.innerHTML=`<div class="em">Не удалось загрузить погоду: ${e.message}<br><button onclick="location.reload()" style="margin-top:8px;padding:6px 12px;background:var(--acc);color:#000;border:none;border-radius:6px;font-weight:700;cursor:pointer">Повторить</button></div>`;
+  }
+}
+
+async function fetchWaterName(lat,lon){
+  const inp=document.querySelector('input[type="text"]');
+  try{const q='[out:json][timeout:5];nwr(around:500,'+lat+','+lon+')["name"][~"^(waterway|natural)$"~"^(river|water|stream)$"];out tags;';const ov=await(await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q))).json();if(ov.elements&&ov.elements.length){const river=ov.elements.find(x=>x.tags.waterway==='river')||ov.elements[0];if(inp&&river.tags.name){inp.value=river.tags.name+' ('+lat.toFixed(2)+'°, '+lon.toFixed(2)+'°)';return}}}catch(e){}
+  try{const d=await(await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat='+lat+'&lon='+lon+'&zoom=14&accept-language=ru')).json();const a=d.address||{};const name=a.water||a.river||a.lake||d.name||a.suburb||a.town||a.village;if(inp&&name)inp.value=name+' ('+lat.toFixed(2)+'°, '+lon.toFixed(2)+'°)';}catch(e){}
+}
+
+function renderTabs(){if(!wdata?.daily)return;const c=$('days-tabs');if(!c)return;const ds=wdata.daily.time,dn=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'],mn=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];let h='';for(let i=1;i<=5;i++){if(i>=ds.length)break;const d=new Date(ds[i]),nm=i===1?'Сегодня':i===2?'Завтра':dn[d.getDay()],fd=`${d.getDate()} ${mn[d.getMonth()]}`;h+=`<div class="dtab ${di===i?'active':''}" data-i="${i}"><div class="dn">${nm}</div><div class="dd">${fd}</div></div>`}c.innerHTML=h;c.querySelectorAll('.dtab').forEach(t=>t.onclick=e=>{di=+e.currentTarget.dataset.i;renderTabs();renderChart();renderDay(di)})}
+
+function renderChart(){if(!wdata?.hourly?.surface_pressure)return;const cc=$('chart-card');if(cc)cc.style.display='block';const ps=wdata.hourly.surface_pressure,dp=[];for(let i=1;i<=5;i++){const idx=i*24+12;if(idx<ps.length)dp.push(Math.round(ps[idx]*.750062))}if(!dp.length)return;const mn=Math.min(...dp),mx=Math.max(...dp),cr=$('chart-range');if(cr)cr.textContent=`${mn}–${mx} мм`;const svg=$('pressure-svg');if(!svg)return;const w=300,h=60,px=30,py=15,uw=w-px*2,uh=h-py*2,rp=mx-mn||1;const pts=dp.map((p,i)=>({x:px+(i/(dp.length-1))*uw,y:h-py-((p-mn)/rp)*uh,p,di:i+1}));let pd=`M ${pts[0].x} ${pts[0].y}`;pts.forEach((pt,i)=>{if(i)pd+=` L ${pt.x} ${pt.y}`});let sc=`<path d="${pd}" fill="none" stroke="#38bdf8" stroke-width="2.5"/>`;pts.forEach(pt=>{const a=di===pt.di;sc+=`<circle cx="${pt.x}" cy="${pt.y}" r="${a?5:3.5}" fill="${a?'#f59e0b':'#38bdf8'}" stroke="#1e293b" stroke-width="2" style="cursor:pointer" onclick="window.sDay(${pt.di})"/><text x="${pt.x}" y="${pt.y-8}" fill="${a?'#f59e0b':'#94a3b8'}" font-size="9" text-anchor="middle">${pt.p}</text>`});svg.innerHTML=sc}
+window.sDay=i=>{di=i;renderTabs();renderChart();renderDay(di)};
+
+function renderDay(i){
+  if(!wdata?.daily)return;
+  di=i;
+  const d=wdata.daily,dt=new Date(d.time[i]);
+  const tMx=d.temperature_2m_max[i],tMn=d.temperature_2m_min[i];
+  const aT=Math.round((tMx+tMn)/2*10)/10;
+  const wsR=d.wind_speed_10m_max[i];
+  const ws=typeof wsR==='number'?Math.round(wsR*10)/10:3;
+  const wd2=wd(d.wind_direction_10m_dominant[i]);
+  let sr='--',ss='--';
+  if(d.sunrise?.[i])sr=d.sunrise[i].split('T')[1]||'--';
+  if(d.sunset?.[i])ss=d.sunset[i].split('T')[1]||'--';
+  let ccv=50;
+  if(wdata.hourly?.cloud_cover){const a=wdata.hourly.cloud_cover,idx=i*24+12;if(idx<a.length)ccv=a[idx]}
+  let wtxt=ccv>80?`Пасмурно (${ccv}%)`:ccv>=40?`Облачно (${ccv}%)`:ccv>=15?`Малооблачно (${ccv}%)`:`Ясно (${ccv}%)`;
+  const wt=waterTempPerDay[i]||computeWaterTempForDay(d,wdata.hourly,i);
+  const wtt=wt.toFixed(1)+' °C'+(aT<0?' (лёд)':'');
+  let pMm=760,pD=0;
+  if(wdata.hourly?.surface_pressure){const ps=wdata.hourly.surface_pressure,tg=i*24+12,idx=Math.min(tg,ps.length-1),pH=ps[idx];pMm=Math.round(pH*.750062);pD=Math.round((pH*.750062-ps[Math.max(0,idx-24)]*.750062)*10)/10}
+  const mn=moon(dt);
+  $('curr-temp').textContent=`${aT>0?'+':''}${aT}°C`;
+  $('w-pressure').textContent=`${pMm} мм`;
+  const tr=$('w-trend');
+  if(tr){if(Math.abs(pD)<=2){tr.textContent=`→ ${pD>0?'+':''}${pD}`;tr.style.color='var(--ok)'}else if(pD>2){tr.textContent=`↗ +${pD}`;tr.style.color='var(--wn)'}else{tr.textContent=`↘ ${pD}`;tr.style.color='var(--er)'}}
+  $('w-wind').textContent=`${ws} м/с, ${wd2.n}`;
+  $('w-moon').textContent=`${mn.ic} ${mn.nm} (${mn.il}%)`;
+  $('w-sun-water').textContent=`${sr} • ${ss} | Вода: ${wtt}`;
+  $('w-clouds').textContent=wtxt;
+  $('loc-coords').textContent=`${city.lat.toFixed(2)}°, ${city.lon.toFixed(2)}°`;
+  $('loc-title').textContent=city.name;
+  const curWind=wdata.current?.wind_speed_10m;
+  const curPrecip=wdata.current?.precipitation||0;
+  const isNightNow=isNightBySun(d,i,dt);
+  const dw={
+    temp:aT,pressure:pMm,pressureDelta:pD,
+    windSpeed:ws,currentWind:Number.isFinite(curWind)?curWind:ws,
+    windDirName:wd2.n,moon:mn,
+    precipitation:d.precipitation_sum?.[i]||0,
+    currentPrecip:curPrecip,
+    waterTemp:wt,cloudCover:ccv,
+    isNight:isNightNow
+  };
+  renderBest(dw);
+  renderFish(dw);
+  updGF(dw,season());
+}
+
+function renderBest(w){
+  const c=$('best-fish-today'),l=$('best-fish-list');
+  if(!c||!l)return;
+  const al=FD.filter(f=>!f.redbook||f.id==='muksun');
+  const ev=al.map(f=>{
+    const vals=[calc(f,w,'morning'),calc(f,w,'day'),calc(f,w,'evening'),calc(f,w,'night')];
+    const nm=['Утром','Днём','Вечером','Ночью'];
+    let mi=0;for(let i=1;i<4;i++)if(vals[i]>vals[mi])mi=i;
+    return{f,pv:vals[mi],pt:nm[mi]};
+  }).sort((a,b)=>b.pv-a.pv);
+  const t3=ev.slice(0,3);
+  if(!t3.length){c.style.display='none';return}
+  c.style.display='block';
+  const ic={'Утром':'🌅','Днём':'☀️','Вечером':'🌇','Ночью':'🌙'};
+  l.innerHTML=t3.map((it,i)=>{
+    const f=it.f,em=EMB[f.id]||['',f.name[0]],ti=ic[it.pt]||'☀️';
+    let rs=Math.abs(w.pressureDelta)<=2?`стабильное давление ${w.pressure} мм`:(w.pressureDelta>2?`давление растёт — хищник у бровок`:`падение давления — рыба у дна`);
+    rs=`${f.name} (${it.pv}%): ${rs}.`;
+    return`<div style="display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.03);padding:8px;border-radius:10px;border:1px solid var(--br)"><div class="femb" style="width:56px;height:32px;border-radius:6px"><img src="${em[0]}" onerror="window.hErr(this)"><div class="mfb" style="font-size:.7rem">${em[1]}</div></div><div style="flex:1;font-size:.8rem"><div style="display:flex;justify-content:space-between;font-weight:600"><span>${i+1}. ${f.name}</span><span style="color:var(--ok)">${it.pv}% ${ti}</span></div><div style="color:var(--mut);font-size:.75rem">${rs}</div></div></div>`;
+  }).join('');
+}
+
+function getStat(p){return p>=75?{t:'ЖОР 🔥',c:'var(--ok)'}:p>=40?{t:'СРЕДНЕ ⚡',c:'var(--wn)'}:{t:'ПЛОХО 💤',c:'var(--er)'}}
+function adv(f,w){const l=[];if(f.redbook)l.push(`⚠️ ${f.redbook}`);if(w.windSpeed>9)l.push(`💨 Ветер ${w.windSpeed} м/с — снижает клёв`);if(Math.abs(w.pressureDelta)>5)l.push(`⚠️ Скачок давления ${w.pressureDelta>0?'+':''}${w.pressureDelta} мм — штраф`);else if(Math.abs(w.pressureDelta)<=2)l.push(`⚖ Давление стабильно — комфорт`);if(f.id==='pike')l.push(`🎯 Щука: балансиры, жерлицы, зорьки`);else if(f.id==='perch')l.push(`🎯 Окунь: игра блесной`);else if(f.id==='zander')l.push(`🎯 Судак: бровки, ночь`);else if(f.id==='burbot')l.push(`🎯 Налим: ночь, донные`);else l.push(`🎯 Учитывайте сезон`);return l.join('<br>• ')}
+window.hErr=img=>{img.style.display='none';const fb=img.nextElementSibling;if(fb)fb.style.display='block'};
+window.tAdv=id=>{const e=$('advice-'+id);if(e)e.classList.toggle('open')};
+
+function renderFish(w){
+  const s=season();
+  $('current-season').textContent=s.n;
+  const f2=FD.filter(f=>flt==='predator'?f.type==='predator':flt==='peace'?f.type==='peace':true);
+  const c=$('fish-list');
+  if(!c)return;
+  c.innerHTML=f2.map(f=>{
+    const bM=calc(f,w,'morning'),bD=calc(f,w,'day'),bE=calc(f,w,'evening'),bN=calc(f,w,'night'),mp=Math.max(bM,bD,bE,bN);
+    let act=mp,tIc='☀️';
+    if(di===1){
+      const h=new Date().getHours();
+      let ct='day';
+      if(h>=5&&h<=11){ct='morning';tIc='🌅'}else if(h>=12&&h<=16){ct='day';tIc='☀️'}else if(h>=17&&h<=21){ct='evening';tIc='🌇'}else{ct='night';tIc='🌙'}
+      act=calc(f,w,ct);
+    }else{
+      if(mp===bM)tIc='🌅';else if(mp===bD)tIc='☀️';else if(mp===bE)tIc='🌇';else tIc='🌙';
+    }
+    const st=getStat(act);
+    let tb=f.type==='predator'?'<span class="fb bp">Хищник</span>':'<span class="fb bpc">Мирная</span>';
+    if(f.redbook)tb+=' <span class="fb brb">Охраняемый</span>';
+    const bt=f.time[s.k],em=EMB[f.id]||['',f.name[0]],ec=f.type==='predator'?'epl':'epp';
+    const advT=adv(f,w),rn=f.redbook?`<div class="rwb">${f.redbook}</div>`:'';
+    const cok=(v)=>v>=75?'var(--ok)':v>=40?'var(--wn)':'var(--mut)';
+    return`<div class="fcard"><div class="fct"><div class="femb ${ec}"><img src="${em[0]}" onerror="window.hErr(this)"><div class="mfb">${em[1]}</div></div><div class="fi"><div class="fh"><div class="fn">${f.name}</div><div style="font-weight:700;color:${st.c};font-size:.85rem">${act}% ${tIc} — ${st.t}</div></div><div style="margin-bottom:6px">${tb}</div><div class="ac"><div class="abb"><div class="abf" style="width:${act}%;background:${st.c}"></div></div></div><div class="tg"><div class="ti"><span class="tl">🌅 Утро</span><span class="tv" style="color:${cok(bM)}">${bM}%</span></div><div class="ti"><span class="tl">☀️ День</span><span class="tv" style="color:${cok(bD)}">${bD}%</span></div><div class="ti"><span class="tl">🌇 Вечер</span><span class="tv" style="color:${cok(bE)}">${bE}%</span></div><div class="ti"><span class="tl">🌙 Ночь</span><span class="tv" style="color:${cok(bN)}">${bN}%</span></div></div><div class="fd"><div>Лучшее время: <span>${bt}</span></div><div>Глубина: <span>${f.depth}</span> | Наживка: <span>${f.bait}</span></div></div>${rn}</div></div><div class="ads"><button class="adb" onclick="window.tAdv('${f.id}')">🪝 Совет</button><div class="adc" id="advice-${f.id}">• ${advT}</div></div></div>`;
+  }).join('');
+}
+
+function updGF(dw,s){
+  const iw=s.k==='winter',h=new Date().getHours();
+  let td;
+  if(h>=5&&h<=11)td='morning';
+  else if(h>=12&&h<=16)td='day';
+  else if(h>=17&&h<=21)td='evening';
+  else td='night';
+  const af=FD.filter(f=>!prot(f)).filter(f=>FTK[f.id]&&FBT[f.id]&&FWT[f.id]).map(f=>({
+    name:f.name,chance:calc(f,dw,td),
+    tackle:FTK[f.id],bait:FBT[f.id],weight:FWT[f.id]
+  })).filter(f=>f.chance>0);
+  window.forecastState={
+    season:iw?'winter':'summer',
+    windSpeed:dw.currentWind||dw.windSpeed||0,
+    waterTemp:dw.waterTemp,
+    precipitation:dw.precipitation||0,
+    currentPrecip:dw.currentPrecip||0,
+    cloudCover:dw.cloudCover||50,
+    isNight:dw.isNight||false,
+    activeFish:af
+  };
+  if(typeof window.__gameChange==='function')window.__gameChange();
+}
+
+function recordCatch(fish,weight){
+  try{
+    const d=getDiary();
+    const isRecord=!d.records[fish.name]||d.records[fish.name].max<weight;
+    d.totalCaught++;d.totalWeight+=weight;
+    const tk=todayKey();
+    if(!d.days.includes(tk))d.days.push(tk);
+    const key=fish.name;
+    if(isRecord)d.records[key]={max:weight,date:tk,size:calcSize(fish.name,weight),place:city.name};
+    saveDiary(d);
+    const t=getTasks();
+    t.tasks.forEach(task=>{
+      if(task.done)return;
+      if(task.id==='three'){task.count=(task.count||0)+1;if(task.count>=3){task.done=true;log('✅ Задача: '+task.label,'task')}}
+      else if(task.id==='pred'&&/Щука|Окунь|Судак|Налим|Ротан|Таймень/.test(fish.name)){task.done=true;log('✅ Задача: '+task.label,'task')}
+      else if(task.id==='big'&&weight>=1){task.done=true;log('✅ Задача: '+task.label,'task')}
+    });
+    saveTasks(t);
+    const ch=getDailyChallenge();
+    if(!ch.done&&ch.fishName===fish.name){
+      ch.done=true;
+      try{localStorage.setItem(CHAL_KEY,JSON.stringify(ch))}catch(e){}
+      toast('🎯 Вызов дня выполнен!','gold',3000);
+    }
+    if(d.totalCaught>=1)unlockAch('first','Первая рыба');
+    if(Object.keys(d.records).length>=5)unlockAch('coll','Коллекционер (5 видов)');
+    if(/Щука/.test(fish.name))unlockAch('pred','Хищник');
+    if(weight>=3)unlockAch('giant','Гигант (>3 кг)');
+    if(season().k==='winter')unlockAch('winter','Зимний рыболов');
+    if(isRecord&&d.totalCaught>1){
+      toast('🎉 Новый рекорд: '+fish.name+' — '+weight.toFixed(2)+' кг','rec',2500);
+    }
+    updDiaryUI();
+    updTasksUI();
+  }catch(e){console.error('recordCatch:',e)}
+}
+
+function updDiaryUI(){
+  try{
+    const d=getDiary();
+    const statsEl=$('diary-stats');
+    if(statsEl){
+      const caughtCount=Object.keys(d.records).length;
+      statsEl.innerHTML=`Поймано: <b style="color:var(--ok)">${d.totalCaught}</b> рыб • Общий вес: <b style="color:var(--ok)">${d.totalWeight.toFixed(1)}</b> кг<br>Коллекция: <b style="color:var(--acc)">${caughtCount}/${ALL_NAMES.length}</b> видов • Дней рыбалки: <b>${d.days.length}</b>`;
+    }
+    const grid=$('diary-grid');
+    if(grid){
+      grid.innerHTML=ALL_NAMES.map(n=>{
+        const rec=d.records[n];
+        if(rec){return`<div class="ditem caught"><span class="ds">🐟</span><div class="dn">${n}</div><div class="dr">${rec.max.toFixed(2)} кг</div></div>`}
+        return`<div class="ditem"><span class="ds">?</span><div class="dn">${n}</div></div>`;
+      }).join('');
+    }
+  }catch(e){console.error('updDiaryUI:',e)}
+}
+
+function updTasksUI(){
+  try{
+    const t=getTasks();
+    const el=$('tasks-box');if(!el)return;
+    const ch=getDailyChallenge();
+    const chHtml=`<div style="margin-bottom:6px;padding:4px 6px;background:rgba(251,191,36,.1);border-left:2px solid #fbbf24;border-radius:4px"><div style="color:#fbbf24;font-weight:600;font-size:.7rem">🎯 ВЫЗОВ ДНЯ</div><div class="dtask ${ch.done?'done':''}"><div class="dot">${ch.done?'✓':''}</div><div class="lbl">Поймать: ${ch.fishName}</div></div></div>`;
+    el.innerHTML=chHtml+'<div style="color:var(--mut);font-weight:600;margin-bottom:4px;font-size:.7rem;text-transform:uppercase;letter-spacing:.4px">📋 Задачи дня</div>'+t.tasks.map(task=>{
+      const cnt=task.id==='three'?` (${task.count||0}/3)`:'';
+      return`<div class="dtask ${task.done?'done':''}"><div class="dot">${task.done?'✓':''}</div><div class="lbl">${task.label}${cnt}</div></div>`;
+    }).join('');
+  }catch(e){console.error('updTasksUI:',e)}
+}
+
+function log(m,cls=''){
+  try{
+    const el=$('sim-log');if(!el)return;
+    const d=document.createElement('div');d.className='item '+cls;d.textContent=m;
+    el.prepend(d);
+    while(el.children.length>20)el.removeChild(el.lastChild);
+  }catch(e){}
+}
+
+$('map-toggle-btn').onclick=()=>{
+  const m=$('map-container');
+  m.classList.toggle('open');
+  if(m.classList.contains('open')){
+    setTimeout(()=>{
+      if(!mapI&&typeof L!=='undefined'){
+        try{
+          mapI=L.map('leaflet-map',{attributionControl:false}).setView([city.lat,city.lon],10);
+          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:18}).addTo(mapI);
+          mapM=L.circleMarker([city.lat,city.lon],{draggable:true}).addTo(mapI);
+          mapM.on('dragend',()=>{const p=mapM.getLatLng();city={name:`Точка (${p.lat.toFixed(2)}°, ${p.lng.toFixed(2)}°)`,lat:p.lat,lon:p.lng};$('city-search').value=city.name;fetchW(p.lat,p.lng)});
+          mapI.on('click',e=>{fetchWaterName(e.latlng.lat,e.latlng.lng);mapM.setLatLng(e.latlng);city={name:`Точка (${e.latlng.lat.toFixed(2)}°, ${e.latlng.lng.toFixed(2)}°)`,lat:e.latlng.lat,lon:e.latlng.lng};$('city-search').value=city.name;fetchW(e.latlng.lat,e.latlng.lng)});
+        }catch(e){console.error('map:',e)}
+      }
+      if(mapI)mapI.invalidateSize();
+    },150);
+  }
+};
+$('info-tooltip-btn').onclick=e=>{e.stopPropagation();$('pressure-tooltip').classList.toggle('show')};
+document.addEventListener('click',()=>$('pressure-tooltip').classList.remove('show'));
+$('compass-btn').onclick=()=>$('sources-modal').classList.add('show');
+$('modal-close-btn').onclick=()=>$('sources-modal').classList.remove('show');
+$('sources-modal').onclick=e=>{if(e.target.id==='sources-modal')$('sources-modal').classList.remove('show')};
+
+let sT;
+const si=$('city-search'),sg=$('suggestions');
+si.oninput=e=>{clearTimeout(sT);sT=setTimeout(async()=>{const q=e.target.value;if(q.length<2){sg.style.display='none';return}try{const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=ru&format=json`);const d=await r.json();if(d.results?.length){sg.innerHTML=d.results.map(c=>`<div class="sgi" data-lat="${c.latitude}" data-lon="${c.longitude}" data-name="${c.name}">${c.name} <span style="color:var(--mut);font-size:.8rem">${c.admin1||''}</span></div>`).join('');sg.style.display='block'}else sg.style.display='none'}catch(e){}},300)};
+sg.onclick=e=>{const it=e.target.closest('.sgi');if(!it)return;city={name:it.dataset.name,lat:+it.dataset.lat,lon:+it.dataset.lon};si.value=city.name;sg.style.display='none';fetchW(city.lat,city.lon)};
+document.addEventListener('click',e=>{if(!e.target.closest('.sc'))sg.style.display='none'});
+document.querySelectorAll('.fbtn').forEach(b=>b.onclick=e=>{document.querySelectorAll('.fbtn').forEach(x=>x.classList.remove('active'));e.target.classList.add('active');flt=e.target.dataset.filter;renderDay(di)});
+
+const btnUp=$('btn-up');
+window.addEventListener('scroll',()=>{if(window.scrollY>300)btnUp.classList.add('show');else btnUp.classList.remove('show')},{passive:true});
+btnUp.onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
+
+const diaryBtn=$('btn-diary'),diaryModal=$('diary-modal');
+if(diaryBtn)diaryBtn.onclick=()=>{updDiaryUI();diaryModal.classList.add('show')};
+if($('diary-close'))$('diary-close').onclick=()=>diaryModal.classList.remove('show');
+if(diaryModal)diaryModal.onclick=e=>{if(e.target.id==='diary-modal')diaryModal.classList.remove('show')};
+if($('diary-export'))$('diary-export').onclick=()=>{
+  try{
+    const d=getDiary();
+    const blob=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download=`klew-diary-${todayKey()}.json`;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(e){alert('Ошибка экспорта: '+e.message)}
+};
+if($('diary-clear'))$('diary-clear').onclick=()=>{
+  if(confirm('Очистить дневник и достижения? Это действие нельзя отменить.')){
+    try{localStorage.removeItem(DIARY_KEY);localStorage.removeItem(ACH_KEY);DIARY=null;updDiaryUI();toast('Дневник очищен')}catch(e){}
+  }
+};
+
+checkStreak();
+updDiaryUI();
+updTasksUI();
+window.recordCatch=recordCatch;
+window.updDiaryUI=updDiaryUI;
+window.updTasksUI=updTasksUI;
+window.toast=toast;
+window.unlockAch=unlockAch;
+fetchW(city.lat,city.lon);
+}catch(err){
+  console.error('init error:',err);
+  const fl=document.getElementById('fish-list');
+  if(fl)fl.innerHTML=`<div class="em">Ошибка: ${err.message}</div>`;
+}
+</script>
+
+<script>
+(()=>{
+'use strict';
+const root=document.getElementById('msb');if(!root)return;
+const cvs=root.querySelector('#sim-canvas'),ctx=cvs.getContext('2d');
+const btn=root.querySelector('#sim-action'),stEl=root.querySelector('#sim-status');
+const tkEl=root.querySelector('#sim-tackle'),btEl=root.querySelector('#sim-bait');
+const lgEl=root.querySelector('#sim-log'),scEl=root.querySelector('#sim-caught'),swEl=root.querySelector('#sim-weight'),smEl=root.querySelector('#sim-missed');
+const btnMute=root.querySelector('#btn-mute');
+
+const dpr=Math.min(window.devicePixelRatio||1,2);
+const baseW=408,baseH=180;
+cvs.width=baseW*dpr;
+cvs.height=baseH*dpr;
+
+const DEF={season:'winter',windSpeed:4,waterTemp:2,precipitation:0,currentPrecip:0,cloudCover:50,isNight:false,activeFish:[{name:'Карась',chance:85,tackle:['float','feeder'],bait:['worm','corn'],weight:[.2,1.2]},{name:'Окунь',chance:80,tackle:['spin','float','winter'],bait:['worm','lure','mormyshka','vib'],weight:[.1,.8]},{name:'Щука',chance:70,tackle:['spin','winter'],bait:['lure','vib'],weight:[1,4.5]}]};
+const getF=()=>(window.forecastState&&typeof window.forecastState==='object')?window.forecastState:DEF;
+const cl=(v,a,b)=>Math.min(b,Math.max(a,v)),nm=(v,d)=>Number.isFinite(+v)?+v:d;
+function readF(){
+  const s=getF(),f=Array.isArray(s.activeFish)?s.activeFish:[];
+  return{
+    season:s.season==='winter'?'winter':'summer',
+    windSpeed:cl(nm(s.windSpeed,0),0,20),
+    waterTemp:Number.isFinite(s.waterTemp)?s.waterTemp:null,
+    precipitation:nm(s.precipitation,0),
+    currentPrecip:nm(s.currentPrecip,0),
+    cloudCover:nm(s.cloudCover,50),
+    isNight:!!s.isNight,
+    activeFish:f.filter(x=>x&&x.name&&Array.isArray(x.tackle)&&Array.isArray(x.bait)).map(x=>({
+      name:String(x.name),chance:cl(nm(x.chance,0),0,100),
+      tackle:x.tackle,bait:x.bait,
+      weight:Array.isArray(x.weight)&&x.weight.length===2?[nm(x.weight[0],0),nm(x.weight[1],0)]:[.2,1]
+    }))
+  };
+}
+
+const isWJ=()=>tkEl.value==='winter'&&btEl.value==='vib';
+const HX=204,WL=58,BOT=155;
+
+let state='idle',sq=0,tgt=null,cbl='',btm=null,mm=null,btS=0,bx=HX,spR=0,spA=0,jg=0,jb=0,ccard=null,emptyCast=false;
+let fightTension=0,fightProgress=0,fightActive=false,fightHolding=false,fightTarget=null,fightStart=0;
+const st={c:0,w:0,m:0};let lastT=0;let school=[];
+let audioCtx=null,muted=false;
+let rafId=null;
+const REDUCED=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+try{muted=localStorage.getItem('klew_mute_v1')==='1'}catch(e){}
+if(btnMute){
+  if(muted){btnMute.textContent='🔇';btnMute.classList.add('off')}
+  btnMute.onclick=()=>{
+    muted=!muted;
+    try{localStorage.setItem('klew_mute_v1',muted?'1':'0')}catch(e){}
+    btnMute.textContent=muted?'🔇':'🔊';
+    btnMute.classList.toggle('off',muted);
+  };
+}
+
+function ensureAudio(){if(!audioCtx){try{audioCtx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}return audioCtx}
+function playTone(freq,dur,type,vol){
+  if(muted)return;
+  const ac=ensureAudio();if(!ac)return;
+  try{
+    if(ac.state==='suspended')ac.resume();
+    const osc=ac.createOscillator(),gain=ac.createGain();
+    osc.frequency.value=freq;osc.type=type||'sine';
+    gain.gain.setValueAtTime(vol||.1,ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001,ac.currentTime+dur);
+    osc.connect(gain);gain.connect(ac.destination);
+    osc.start();osc.stop(ac.currentTime+dur);
+  }catch(e){}
+}
+const sndPlop=()=>playTone(400,.15,'sine',.08);
+const sndBite=()=>{playTone(880,.1,'triangle',.15);setTimeout(()=>playTone(1100,.15,'triangle',.12),100)};
+const sndCatch=()=>{playTone(660,.1,'triangle',.15);setTimeout(()=>playTone(880,.1,'triangle',.15),80);setTimeout(()=>playTone(1100,.2,'triangle',.15),160)};
+const sndMiss=()=>playTone(200,.3,'sawtooth',.1);
+const sndFight=()=>playTone(300,.05,'square',.08);
+
+function vib(p){try{if(navigator.vibrate)navigator.vibrate(p)}catch(e){}}
+
+const FIGHT_CFG={
+  'Щука':{speed:18,noise:10,jerk:3},
+  'Карп':{speed:12,noise:5,jerk:1},
+  'Карась':{speed:40,noise:3,jerk:0},
+  'Судак':{speed:20,noise:8,jerk:2},
+  'Окунь':{speed:35,noise:4,jerk:0},
+  'Лещ':{speed:25,noise:4,jerk:0},
+  'default':{speed:25,noise:5,jerk:0}
+};
+function getFightCfg(name){
+  for(const k in FIGHT_CFG)if(name&&name.includes(k))return FIGHT_CFG[k];
+  return FIGHT_CFG.default;
+}
+
+function log(m,cls=''){try{const d=document.createElement('div');d.className='item '+cls;d.textContent=m;lgEl.prepend(d);while(lgEl.children.length>20)lgEl.removeChild(lgEl.lastChild)}catch(e){}}
+function uSt(){try{scEl.textContent=st.c;swEl.textContent=st.w.toFixed(1)+' кг';smEl.textContent=st.m}catch(e){}}
+function setI(m){sq++;clearTimeout(btm);clearTimeout(mm);state='idle';tgt=null;cbl='';jb=0;jg=0;emptyCast=false;fightActive=false;fightHolding=false;fightTarget=null;btn.classList.remove('bite');btn.classList.remove('fight');btn.textContent='Забросить';if(m)stEl.textContent=m}
+function pickW(l){const t=l.reduce((s,f)=>s+Math.max(1,f.chance),0);let r=Math.random()*t;for(const f of l){r-=Math.max(1,f.chance);if(r<=0)return f}return l[l.length-1]}
+function waitT(c){c=Math.max(0,Math.min(100,c));if(c>=80)return Math.round(8000+Math.random()*7000);if(c>=50)return Math.round(15000+Math.random()*20000);if(c>=25)return Math.round(35000+Math.random()*30000);return Math.round(60000+Math.random()*30000)}
+function eSize(n,w){const F={'Щука':[32,.33],'Окунь':[38,.33],'Судак':[38,.33],'Карась':[34,.33],'Карп':[36,.33],'Лещ':[30,.33],'Плотва':[24,.33],'Язь':[28,.33],'Налим':[38,.33],'Таймень':[38,.33],'Елец':[26,.34],'Ротан':[24,.34],'Гольян':[42,.36],'Муксун':[30,.33],'Стерлядь':[30,.33],'Осётр':[38,.33],'Кострюк':[38,.33]};for(const k in F)if(n&&n.includes(k))return Math.round(F[k][0]*Math.pow(w,F[k][1]));return Math.round(30*Math.pow(w,.33))}
+function showCard(f,w){ccard={name:f.name,weight:w,size:eSize(f.name,w),t0:Date.now()}}
+function rRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);c.lineTo(x+r,y+h);c.quadraticCurveTo(x,y+h,x,y+h-r);c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);c.closePath()}
+
+const FC={
+  'Щука':['#4d6e3a','#8fa76a','#3d5a2e'],
+  'Окунь':['#c47a3a','#f0c080','#a55a2a'],
+  'Судак':['#8a8a5a','#c0c090','#6a6a4a'],
+  'Карась':['#c4a850','#e8d488','#9c8840'],
+  'Карп':['#a88840','#d8c080','#806830'],
+  'Лещ':['#8a9a90','#c0d0c8','#687870'],
+  'Плотва':['#909088','#d0d0c8','#707068'],
+  'Язь':['#7a8a9a','#a0b0c0','#5a6a7a'],
+  'Налим':['#3d3520','#6b5d3a','#2a2416'],
+  'Елец':['#7a9080','#a8c0b0','#5a7060'],
+  'Ротан':['#5a4a3a','#8a7a6a','#3a2e1e'],
+  'Гольян':['#8a9098','#b8c0c8','#606870'],
+  'Муксун':['#9a9080','#c8c0b0','#707068'],
+  'Таймень':['#5a4a3a','#8a7a6a','#3a2e1e'],
+  'Стерлядь':['#707870','#a0a8a0','#505850'],
+  'Осётр':['#5a6070','#8a9098','#404850'],
+  'Кострюк':['#5a6070','#8a9098','#404850']
+};
+function fCol(n){if(!n)return['#64748b','#94a3b8','#475569'];for(const k in FC)if(n.includes(k))return FC[k];return['#64748b','#94a3b8','#475569']}
+
+function dFish(x,y,sz,dir,name,att,t,speed){
+  const spd=speed||1;
+  ctx.save();ctx.translate(x,y);ctx.scale(dir,1);
+  const[bc,bl,fc]=fCol(name),bw=sz*1.4,bh=sz*.6;
+  const tailRate=Math.max(40,120/spd);
+  const wg=att?Math.sin(t/tailRate)*sz*.25:Math.sin(t/(tailRate*2))*sz*.12;
+  ctx.fillStyle=fc;ctx.beginPath();ctx.moveTo(bw*.4,0);ctx.lineTo(bw*.7,-bh*.55+wg);ctx.lineTo(bw*.78,wg*.4);ctx.lineTo(bw*.7,bh*.55+wg);ctx.closePath();ctx.fill();
+  ctx.fillStyle=att?'rgba(200,60,60,.92)':bc;
+  ctx.beginPath();ctx.moveTo(-bw*.5,0);ctx.bezierCurveTo(-bw*.35,-bh*.6,bw*.1,-bh*.85,bw*.4,-bh*.2);ctx.lineTo(bw*.4,bh*.2);ctx.bezierCurveTo(bw*.1,bh*.85,-bw*.35,bh*.6,-bw*.5,0);ctx.fill();
+  ctx.fillStyle=att?'rgba(240,120,120,.92)':bl;
+  ctx.beginPath();ctx.moveTo(-bw*.35,0);ctx.bezierCurveTo(-bw*.2,bh*.5,bw*.1,bh*.75,bw*.35,bh*.15);ctx.lineTo(bw*.35,0);ctx.closePath();ctx.fill();
+  ctx.fillStyle=fc;ctx.beginPath();ctx.moveTo(-bw*.1,-bh*.65);ctx.lineTo(bw*.05,-bh);ctx.lineTo(bw*.2,-bh*.6);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(-bw*.2,bh*.05);ctx.lineTo(-bw*.05,bh*.45);ctx.lineTo(bw*.05,bh*.1);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.4)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(-bw*.28,0,bh*.38,-Math.PI*.4,Math.PI*.4);ctx.stroke();
+  if(name&&name.includes('Окунь')){ctx.strokeStyle='rgba(60,30,10,.55)';ctx.lineWidth=bh*.07;for(let i=0;i<5;i++){const sx=-bw*.15+i*bw*.13;ctx.beginPath();ctx.moveTo(sx,-bh*.5);ctx.lineTo(sx,bh*.5);ctx.stroke()}}
+  else if(name&&name.includes('Щука')){ctx.fillStyle='rgba(200,220,150,.55)';for(let i=0;i<8;i++){const sx=-bw*.3+(i%4)*bw*.18,sy=(i%3-1)*bh*.25;ctx.beginPath();ctx.arc(sx,sy,bh*.06,0,Math.PI*2);ctx.fill()}}
+  else if(name&&name.includes('Судак')){ctx.strokeStyle='rgba(60,60,20,.4)';ctx.lineWidth=bh*.05;for(let i=0;i<7;i++){const sx=-bw*.3+i*bw*.12;ctx.beginPath();ctx.moveTo(sx,-bh*.4);ctx.lineTo(sx,bh*.4);ctx.stroke()}}
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-bw*.4,-bh*.15,bh*.16,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#000';ctx.beginPath();ctx.arc(-bw*.42,-bh*.15,bh*.08,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
+
+function dLure(x,y,bt,t,att){
+  ctx.save();ctx.translate(x,y);
+  if(bt==='worm'){
+    ctx.strokeStyle='#cbd5e1';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,0,4,-Math.PI/2,Math.PI*.8);ctx.stroke();
+    ctx.strokeStyle='#e879a7';ctx.lineWidth=3;ctx.lineCap='round';
+    const wig=Math.sin(t/200)*3;ctx.beginPath();ctx.moveTo(-2,4);ctx.bezierCurveTo(-8,8+wig,-4,14,2,12);ctx.stroke();
+    ctx.strokeStyle='#f9a8d4';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-2,3);ctx.bezierCurveTo(-8,7+wig,-4,13,2,11);ctx.stroke();
+  }else if(bt==='corn'){
+    ctx.strokeStyle='#cbd5e1';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,0,4,-Math.PI/2,Math.PI*.8);ctx.stroke();
+    ctx.fillStyle='#eab308';ctx.beginPath();ctx.arc(0,3,4,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fde047';ctx.beginPath();ctx.arc(-1,2,2,0,Math.PI*2);ctx.fill();
+  }else if(bt==='mormyshka'){
+    ctx.fillStyle='#d4a017';ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#8b6914';ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.6)';ctx.beginPath();ctx.arc(-1.5,-1.5,1.5,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#cbd5e1';ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,5,3,0,Math.PI*.8);ctx.stroke();
+    ctx.strokeStyle='#e879a7';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-2,7);ctx.lineTo(0,9);ctx.stroke();
+  }else if(bt==='lure'){
+    const wob=att?Math.sin(t/40)*.3:Math.sin(t/200)*.1;ctx.rotate(wob);
+    ctx.fillStyle='#eab308';ctx.beginPath();ctx.ellipse(0,0,13,5,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fde047';ctx.beginPath();ctx.ellipse(-2,-1.5,6,1.8,0,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#ef4444';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-6,3);ctx.lineTo(-6,8);ctx.moveTo(6,3);ctx.lineTo(6,8);ctx.stroke();
+  }else if(bt==='vib'){
+    const wob=att?Math.sin(t/30)*.4:Math.sin(t/150)*.15;ctx.rotate(wob);
+    ctx.fillStyle='#eab308';ctx.beginPath();ctx.ellipse(0,0,14,6,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fde047';ctx.beginPath();ctx.ellipse(-2,-1.5,6,2,0,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#ef4444';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-7,4);ctx.lineTo(-7,9);ctx.moveTo(7,4);ctx.lineTo(7,9);ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function makeSchool(ch){
+  const f=getF();
+  const n=ch>=75?5+Math.floor(Math.random()*3):ch>=50?4+Math.floor(Math.random()*2):ch>=30?2+Math.floor(Math.random()*2):1+Math.floor(Math.random()*2);
+  const pool=f.activeFish.length?f.activeFish:[{name:'Рыба',chance:50,weight:[.2,1]}];
+  school=[];
+  for(let i=0;i<n;i++){
+    const p=pool[Math.floor(Math.random()*pool.length)];
+    school.push({
+      name:p.name,chance:p.chance||50,
+      x:30+Math.random()*350,y:WL+25+Math.random()*(BOT-WL-55),
+      size:13+Math.random()*10+(p.chance>75?5:0),
+      dir:Math.random()<.5?1:-1,
+      speed:.15+Math.random()*.35,
+      bp:Math.random()*Math.PI*2,bs:.001+Math.random()*.002
+    });
+  }
+}
+
+function dSchool(t){
+  school.forEach(f=>{
+    const bob=Math.sin(t*f.bs+f.bp)*3;
+    dFish(f.x,f.y+bob,f.size,f.dir,f.name,false,t,1+Math.abs(f.speed));
+    if(!REDUCED&&Math.random()<.008){
+      ctx.fillStyle='rgba(180,220,255,.4)';
+      ctx.beginPath();ctx.arc(f.x+Math.sin(t/300+f.bp)*4,f.y-10,1.2,0,Math.PI*2);ctx.fill();
+    }
+  });
+}
+
+function animSchool(){
+  if(REDUCED)return;
+  school.forEach(f=>{
+    f.x+=f.dir*f.speed;
+    if(f.x>395){f.x=395;f.dir=-1}
+    if(f.x<15){f.x=15;f.dir=1}
+  });
+  const attracting=(state==='cast'||state==='bite'||state==='hollow')&&tgt&&!emptyCast;
+  if(!attracting)return;
+  const tx=HX,ty=state==='bite'?WL+15:WL+30;
+  school.forEach(f=>{
+    if(f.orbitR===undefined){f.orbitR=55-(f.chance||50)*.32+Math.random()*14}
+    if(f.orbitA===undefined)f.orbitA=Math.random()*Math.PI*2;
+    f.orbitA+=.012;
+    const dx=tx+Math.cos(f.orbitA)*f.orbitR-f.x;
+    const dy=ty+Math.sin(f.orbitA)*f.orbitR*.55-f.y;
+    const dist=Math.sqrt(dx*dx+dy*dy);
+    if(dist>2){const step=Math.min(1.2,dist*.07);f.x+=(dx/dist)*step;f.y+=(dy/dist)*step*.6}
+    if(Math.abs(dx)>1.5)f.dir=dx>0?1:-1;
+  });
+  for(let i=0;i<school.length;i++){
+    for(let j=i+1;j<school.length;j++){
+      const a=school[i],b=school[j];
+      const dx=b.x-a.x,dy=b.y-a.y,dist=Math.sqrt(dx*dx+dy*dy);
+      const md=(a.size+b.size)*1.3;
+      if(dist<md&&dist>.01){
+        const push=(md-dist)*.55,nx=dx/dist,ny=dy/dist;
+        a.x-=nx*push;a.y-=ny*push*.4;b.x+=nx*push;b.y+=ny*push*.4;
+      }
+    }
+  }
+  school.forEach(f=>{f.x=cl(f.x,18,392);f.y=cl(f.y,WL+12,BOT-12)});
+}
+
+function getTOD(f){
+  if(f.isNight)return'night';
+  const h=new Date().getHours();
+  if(h>=5&&h<7)return'dawn';
+  if(h>=7&&h<11)return'morning';
+  if(h>=11&&h<17)return'day';
+  if(h>=17&&h<20)return'evening';
+  return'dusk';
+}
+
+function drawWeather(f,W,H,t,dt){
+  if(f.currentPrecip>0.5&&f.season!=='winter'){
+    ctx.strokeStyle='rgba(180,200,255,.45)';ctx.lineWidth=1;
+    for(let i=0;i<30;i++){
+      const rx=(i*13+t/5)%W,ry=(i*37+t/3)%(H-10);
+      ctx.beginPath();ctx.moveTo(rx,ry);ctx.lineTo(rx-2,ry+8);ctx.stroke();
+    }
+    if(!REDUCED){
+      for(let i=0;i<4;i++){
+        const px=(i*97+t/30)%W;
+        const ph=(t/2+i*100)%80;
+        ctx.strokeStyle=`rgba(200,220,255,${.4*(1-ph/80)})`;
+        ctx.lineWidth=1;
+        ctx.beginPath();ctx.ellipse(px,WL,ph*.3,ph*.15,0,0,Math.PI*2);ctx.stroke();
+      }
+    }
+  }
+  if(f.season==='winter'){
+    ctx.fillStyle='rgba(255,255,255,.7)';
+    const sn=REDUCED?15:40;
+    for(let i=0;i<sn;i++){
+      const sx=(i*17+Math.sin(t/1000+i)*10+W)%W,sy=(i*23+t/30)%H;
+      ctx.beginPath();ctx.arc(sx,sy,1.5,0,Math.PI*2);ctx.fill();
+    }
+  }
+  const tod=getTOD(f);
+  if(tod==='dawn'||tod==='dusk'){
+    ctx.fillStyle='rgba(200,200,220,.14)';ctx.fillRect(0,0,W,H);
+  }
+  if(f.precipitation>20&&f.currentPrecip>5&&Math.random()<.008){
+    ctx.fillStyle='rgba(255,255,255,.35)';ctx.fillRect(0,0,W,H);
+  }
+}
+
+function drawLightShafts(f,W,H,t){
+  if(f.season==='winter'||REDUCED)return;
+  ctx.save();
+  for(let i=0;i<6;i++){
+    const sx=W*(i+.5)/6+Math.sin(t/2000+i)*10;
+    const w=25;
+    const g=ctx.createLinearGradient(sx,WL,sx-10,BOT);
+    g.addColorStop(0,'rgba(180,220,255,.10)');
+    g.addColorStop(1,'rgba(180,220,255,0)');
+    ctx.fillStyle=g;
+    ctx.beginPath();
+    ctx.moveTo(sx-w/2,WL);ctx.lineTo(sx+w/2,WL);
+    ctx.lineTo(sx+w/2-20,BOT);ctx.lineTo(sx-w/2-20,BOT);
+    ctx.closePath();ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawCaustics(f,W,H,t){
+  if(f.season==='winter'||REDUCED)return;
+  ctx.save();
+  ctx.strokeStyle='rgba(180,220,255,.15)';ctx.lineWidth=1;
+  for(let i=0;i<6;i++){
+    ctx.beginPath();
+    const y0=BOT-10-i*3;
+    for(let x=0;x<=W;x+=8){
+      const y=y0+Math.sin(x*.05+t/400+i)*2+Math.sin(x*.12+t/280+i*2)*1.5;
+      x===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function dSummer(f,W,H,t,dt){
+  const tod=getTOD(f),isN=tod==='night';
+  const sg=ctx.createLinearGradient(0,0,0,WL);
+  if(tod==='dawn'){sg.addColorStop(0,'#ff9a76');sg.addColorStop(1,'#ffd4a3')}
+  else if(tod==='morning'){sg.addColorStop(0,'#87ceeb');sg.addColorStop(1,'#c8e4f0')}
+  else if(tod==='day'){sg.addColorStop(0,'#4a9fe0');sg.addColorStop(1,'#c8e4f0')}
+  else if(tod==='evening'){sg.addColorStop(0,'#ff6b6b');sg.addColorStop(1,'#ffb347')}
+  else if(tod==='dusk'){sg.addColorStop(0,'#2c1a4d');sg.addColorStop(1,'#6b3a6b')}
+  else{sg.addColorStop(0,'#0a1020');sg.addColorStop(1,'#1a2538')}
+  ctx.fillStyle=sg;ctx.fillRect(0,0,W,WL);
+  if(isN||tod==='dusk'){
+    ctx.fillStyle='rgba(255,255,255,.8)';
+    for(let i=0;i<18;i++){ctx.beginPath();ctx.arc((i*71)%W,(i*37)%(WL-5),.6+(i%3)*.3,0,Math.PI*2);ctx.fill()}
+    if(isN){ctx.fillStyle='rgba(226,232,240,.9)';ctx.beginPath();ctx.arc(W-45,25,11,0,Math.PI*2);ctx.fill();ctx.fillStyle='rgba(10,16,32,.9)';ctx.beginPath();ctx.arc(W-40,22,9,0,Math.PI*2);ctx.fill()}
+  }else{
+    ctx.fillStyle='rgba(255,255,255,.85)';
+    for(let i=0;i<4;i++){const cx=(i*130+30)%W;ctx.beginPath();ctx.arc(cx,20,15,0,Math.PI*2);ctx.arc(cx+15,20,18,0,Math.PI*2);ctx.arc(cx+30,20,14,0,Math.PI*2);ctx.fill()}
+    if(tod==='dawn'||tod==='day'||tod==='morning'){ctx.fillStyle=tod==='dawn'?'rgba(255,200,100,.95)':'rgba(255,220,80,.95)';ctx.beginPath();ctx.arc(tod==='dawn'?W-40:40,tod==='dawn'?30:28,10,0,Math.PI*2);ctx.fill()}
+    if(tod==='evening'){ctx.fillStyle='rgba(255,120,80,.95)';ctx.beginPath();ctx.arc(W-40,32,12,0,Math.PI*2);ctx.fill()}
+  }
+  ctx.fillStyle=isN?'#1a2818':'#3d5930';ctx.beginPath();ctx.moveTo(0,WL-8);ctx.quadraticCurveTo(W*.3,WL-18,W*.5,WL-10);ctx.quadraticCurveTo(W*.7,WL-20,W,WL-8);ctx.lineTo(W,WL);ctx.lineTo(0,WL);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=isN?'#2d4a25':'#5a7a3a';ctx.lineWidth=1.5;
+  for(let i=0;i<8;i++){
+    const rx=3+i*4;const rsway=Math.sin(t/800+i)*3;
+    ctx.beginPath();ctx.moveTo(rx,WL);ctx.quadraticCurveTo(rx+2,WL-25,rx+rsway,WL-40);ctx.stroke();
+    if(i%2===0){ctx.fillStyle=isN?'#3d2a18':'#8a6a3a';ctx.beginPath();ctx.ellipse(rx+rsway,WL-42,1.8,5,0,0,Math.PI*2);ctx.fill()}
+    const rx2=W-3-i*4;const rsway2=Math.sin(t/800+i+1)*3;
+    ctx.beginPath();ctx.moveTo(rx2,WL);ctx.quadraticCurveTo(rx2-2,WL-25,rx2+rsway2,WL-40);ctx.stroke();
+    if(i%2===0){ctx.fillStyle=isN?'#3d2a18':'#8a6a3a';ctx.beginPath();ctx.ellipse(rx2+rsway2,WL-42,1.8,5,0,0,Math.PI*2);ctx.fill()}
+  }
+  const wg=ctx.createLinearGradient(0,WL,0,H);
+  if(isN){wg.addColorStop(0,'#0a2540');wg.addColorStop(1,'#041525')}
+  else if(tod==='dawn'||tod==='dusk'){wg.addColorStop(0,'#3a4a7a');wg.addColorStop(1,'#1a2540')}
+  else{wg.addColorStop(0,'#1e40af');wg.addColorStop(1,'#0f1e3d')}
+  ctx.fillStyle=wg;ctx.fillRect(0,WL,W,H-WL);
+  drawLightShafts(f,W,H,t);
+  ctx.strokeStyle=isN?'rgba(148,200,255,.25)':'rgba(255,255,255,.35)';ctx.lineWidth=1;
+  ctx.beginPath();
+  for(let x=0;x<=W;x+=6){const y=WL+Math.sin(x*.05+t/300)*2+Math.sin(x*.13+t/180)*1;x===0?ctx.moveTo(x,y):ctx.lineTo(x,y)}
+  ctx.stroke();
+  if(!isN){for(let i=0;i<15;i++){const gx=(i*37+t/50)%W,gy=WL+2+(i%5)*3;ctx.fillStyle=`rgba(255,255,220,${.4+Math.sin(t/300+i)*.3})`;ctx.beginPath();ctx.arc(gx,gy,1.5,0,Math.PI*2);ctx.fill()}}
+  const bg=ctx.createLinearGradient(0,BOT-15,0,H);
+  bg.addColorStop(0,isN?'#1a1a10':'#6b5a2a');bg.addColorStop(1,isN?'#0a0a05':'#3d3015');
+  ctx.fillStyle=bg;ctx.beginPath();ctx.moveTo(0,H);ctx.lineTo(0,BOT-5);ctx.bezierCurveTo(W*.2,BOT-18,W*.35,BOT-3,W*.5,BOT-10);ctx.bezierCurveTo(W*.65,BOT-15,W*.85,BOT-6,W,BOT-12);ctx.lineTo(W,H);ctx.closePath();ctx.fill();
+  drawCaustics(f,W,H,t);
+  ctx.strokeStyle=isN?'#2a3d18':'#5a7a3a';ctx.lineWidth=1.2;
+  for(let i=0;i<25;i++){const gx=i*(W/25)+Math.sin(i*3)*4,gy=BOT-8+Math.sin(i*7)*4;ctx.beginPath();ctx.moveTo(gx,gy);ctx.quadraticCurveTo(gx+Math.sin(t/1500+i)*2,gy-5,gx+Math.sin(t/1500+i)*3,gy-8);ctx.stroke()}
+  ctx.fillStyle=isN?'#1a1408':'#4a3d1c';ctx.beginPath();ctx.ellipse(60,BOT-4,15,6,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(W-70,BOT-2,20,7,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle=isN?'#2a1e0a':'#5a3a1a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(110,BOT-2);ctx.lineTo(118,BOT-25);ctx.lineTo(130,BOT-22);ctx.stroke();
+  dSchool(t);
+  if(tgt&&(state==='bite'||state==='hollow')){
+    const att=state==='bite';
+    const fy=att?WL+15:WL+35+Math.sin(t/500)*6;
+    const fx=att?HX+(Math.random()-.5)*8:HX+60+Math.sin(t/900)*30;
+    const fdir=fx<HX?1:-1;
+    const fsz=Math.min(45,22+(tgt.weight[1]-tgt.weight[0])*5);
+    dFish(fx,fy,fsz,fdir,tgt.name,att,t,att?2:1);
+    ctx.fillStyle=att?'#ef4444':'rgba(56,189,248,.95)';
+    ctx.font='bold 9px -apple-system,sans-serif';ctx.textAlign='center';
+    ctx.fillText(tgt.name,fx,fy-fsz*.9);ctx.textAlign='start';
+  }
+  const tk=tkEl.value;
+  if((tk==='float'||tk==='feeder')&&(state==='cast'||state==='bite')){
+    bx=HX;
+    const yO=state==='bite'?Math.sin(t/40)*6+4:Math.sin(t/260)*1.5;
+    const y=WL+yO;
+    ctx.strokeStyle='rgba(255,255,255,.3)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(bx,WL,10+Math.sin(t/300)*2,3,0,0,Math.PI*2);ctx.stroke();
+    if(state==='bite'){const r=10+((t/5)%24);ctx.strokeStyle=`rgba(255,255,255,${Math.max(0,.5-r/55)})`;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(bx,WL,r,r*.35,0,0,Math.PI*2);ctx.stroke()}
+    if(isN){const gl=ctx.createRadialGradient(bx,y,0,bx,y,18);gl.addColorStop(0,'rgba(74,222,128,.6)');gl.addColorStop(1,'rgba(74,222,128,0)');ctx.fillStyle=gl;ctx.beginPath();ctx.arc(bx,y,18,0,Math.PI*2);ctx.fill()}
+    ctx.save();ctx.translate(bx,y);
+    ctx.fillStyle=isN?'#4ade80':'#ef4444';ctx.beginPath();ctx.arc(0,0,5.5,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.arc(0,-2,2.5,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=isN?'#a7f3d0':'#fca5a5';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-5);ctx.lineTo(0,-12);ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(bx,WL+3);ctx.lineTo(bx,WL+45);ctx.stroke();
+    dLure(bx,WL+45,btEl.value,t,state==='bite');
+  }
+  if(tk==='spin'&&(state==='cast'||state==='bite')){
+    const lX=HX,lY=WL+40+Math.sin(t/600)*8;
+    ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(W,10);ctx.quadraticCurveTo(W-40,lY/2,lX,lY);ctx.stroke();
+    dLure(lX,lY,btEl.value,t,state==='bite');
+  }
+  if(state==='hollow'&&(tk==='float'||tk==='feeder')){
+    bx=HX;
+    const phase=(t/100)%2;
+    const tw=(phase<1?Math.sin(t/30)*3:Math.sin(t/30+1)*1.5);
+    ctx.save();ctx.translate(bx,WL+tw);
+    ctx.fillStyle=isN?'#4ade80':'#ef4444';ctx.beginPath();ctx.arc(0,0,5.5,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  }
+  if(spA>0){ctx.strokeStyle=`rgba(255,255,255,${spA})`;ctx.lineWidth=2;for(let i=0;i<2;i++){ctx.beginPath();ctx.ellipse(bx,WL,spR+i*5,(spR+i*5)*.3,0,0,Math.PI*2);ctx.stroke()}spR+=4;spA-=.025}
+  drawWeather(f,W,H,t,dt);
+}
+
+function dWinter(f,W,H,t,dt){
+  const sg=ctx.createLinearGradient(0,0,0,20);sg.addColorStop(0,'#f5f7fa');sg.addColorStop(1,'#dde3ec');ctx.fillStyle=sg;ctx.fillRect(0,0,W,20);
+  ctx.fillStyle='#f8fafc';ctx.beginPath();ctx.moveTo(HX-35,20);ctx.quadraticCurveTo(HX,12,HX+35,20);ctx.lineTo(HX+35,25);ctx.lineTo(HX-35,25);ctx.closePath();ctx.fill();
+  const ig=ctx.createLinearGradient(0,20,0,50);ig.addColorStop(0,'#a8c8e0');ig.addColorStop(1,'#7ea8c0');ctx.fillStyle=ig;ctx.fillRect(0,20,W,30);
+  ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=.7;
+  for(let i=0;i<8;i++){const cx=(i*47+13)%W;ctx.beginPath();ctx.moveTo(cx,22);ctx.lineTo(cx+20,28);ctx.lineTo(cx+40,26);ctx.stroke()}
+  ctx.fillStyle='rgba(255,255,255,.65)';
+  for(let i=0;i<12;i++){const bx2=(i*37)%W,by=24+(i*11)%22;ctx.beginPath();ctx.arc(bx2,by,1+(i%3)*.4,0,Math.PI*2);ctx.fill()}
+  ctx.fillStyle='#020617';ctx.beginPath();ctx.ellipse(HX,50,22,7,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;ctx.stroke();
+  ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=3;ctx.setLineDash([3,4]);ctx.beginPath();ctx.ellipse(HX,50,25,9,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+  const rg=ctx.createLinearGradient(HX,50,HX,H);
+  rg.addColorStop(0,'rgba(148,200,255,.18)');rg.addColorStop(1,'rgba(148,200,255,0)');
+  ctx.fillStyle=rg;ctx.beginPath();ctx.moveTo(HX-20,50);ctx.lineTo(HX+20,50);ctx.lineTo(HX+80,H);ctx.lineTo(HX-80,H);ctx.closePath();ctx.fill();
+  const wg=ctx.createLinearGradient(0,50,0,H);wg.addColorStop(0,'#1a3050');wg.addColorStop(1,'#030810');ctx.fillStyle=wg;ctx.fillRect(0,50,W,H-50);
+  const bg=ctx.createLinearGradient(0,BOT-15,0,H);bg.addColorStop(0,'#5a4a30');bg.addColorStop(1,'#2a1e10');ctx.fillStyle=bg;ctx.beginPath();ctx.moveTo(0,H);ctx.lineTo(0,BOT-5);ctx.bezierCurveTo(W*.25,BOT-20,W*.4,BOT,W*.55,BOT-12);ctx.bezierCurveTo(W*.7,BOT-8,W*.85,BOT-18,W,BOT-8);ctx.lineTo(W,H);ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.moveTo(W*.3,BOT-12);ctx.lineTo(W*.5,BOT-22);ctx.lineTo(W*.55,BOT-18);ctx.lineTo(W*.35,BOT-8);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#4a3a20';for(let i=0;i<8;i++){const px=20+i*45+Math.sin(i*3)*10;ctx.beginPath();ctx.ellipse(px,BOT-3+Math.sin(i*5)*2,4+i%3,2+i%2,0,0,Math.PI*2);ctx.fill()}
+  ctx.strokeStyle='#3a2818';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(60,BOT-2);ctx.lineTo(70,BOT-30);ctx.lineTo(85,BOT-28);ctx.stroke();ctx.beginPath();ctx.moveTo(W-90,BOT-2);ctx.lineTo(W-100,BOT-25);ctx.lineTo(W-115,BOT-22);ctx.stroke();
+  ctx.strokeStyle='#2a4a18';ctx.lineWidth=2;
+  for(let i=0;i<12;i++){const gx=20+i*35,gy=BOT-5+Math.sin(i*3)*3;ctx.beginPath();ctx.moveTo(gx,gy);ctx.quadraticCurveTo(gx+Math.sin(t/1200+i)*3,gy-12,gx+Math.sin(t/1200+i)*5,gy-20);ctx.stroke()}
+  const jgA=jg>0?-Math.sin((300-jg)/300*Math.PI*2)*.45:Math.sin(t/900)*.08;
+  ctx.save();ctx.translate(HX,38);ctx.rotate(jgA);
+  ctx.strokeStyle='#1e293b';ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-26);ctx.stroke();
+  ctx.strokeStyle='#f59e0b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-26);ctx.lineTo(0,-38);ctx.stroke();
+  ctx.fillStyle='#78350f';ctx.fillRect(-3,0,6,10);
+  ctx.fillStyle='#475569';ctx.beginPath();ctx.arc(-5,3,4,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(HX,52);ctx.lineTo(HX,BOT-30);ctx.stroke();
+  const lY=BOT-30,sw=jg>0?Math.sin((300-jg)/300*Math.PI*2)*14:Math.sin(t/420)*3,lX=HX+sw;
+  ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(lX,BOT-12,12,3,0,0,Math.PI*2);ctx.fill();
+  dLure(lX,lY,btEl.value,t,state==='bite');
+  if(state==='cast'||state==='bite'||state==='hollow'){
+    for(let i=0;i<3;i++){
+      const by=BOT-45-((t/7+i*33)%45);
+      const bx2=HX+Math.sin(t/300+i)*3;
+      const al=Math.max(0,.7-(BOT-45-by)/50);
+      ctx.fillStyle=`rgba(56,189,248,${al})`;
+      ctx.beginPath();ctx.arc(bx2,by,1.5+(i%2)*.4,0,Math.PI*2);ctx.fill();
+    }
+  }
+  dSchool(t);
+  if(tgt&&(state==='cast'||state==='bite'||state==='hollow')){
+    const att=state==='bite';
+    const fy=att?lY-4:BOT-55+Math.sin(t/500)*4;
+    const fx=att?HX+15:HX+65+Math.sin(t/800)*5;
+    const fdir=fx>HX?-1:1;
+    const fsz=Math.min(48,24+(tgt.weight[1]-tgt.weight[0])*5);
+    dFish(fx,fy,fsz,fdir,tgt.name,att,t,att?2:1);
+    ctx.fillStyle=att?'#ef4444':'rgba(56,189,248,.95)';
+    ctx.font='bold 9px -apple-system,sans-serif';ctx.textAlign='center';
+    ctx.fillText(tgt.name,fx,fy-fsz*.9);ctx.textAlign='start';
+  }
+  if(state==='cast'&&jb>0){ctx.fillStyle='rgba(245,158,11,.95)';ctx.font='bold 10px -apple-system,sans-serif';ctx.fillText('⚡ Взмахов: '+jb,10,14)}
+  drawWeather(f,W,H,t,dt);
+}
+
+function dInfo(f){
+  const wt=Number.isFinite(f.waterTemp)?f.waterTemp.toFixed(1):'--';
+  const wd=Number.isFinite(f.windSpeed)?f.windSpeed.toFixed(1):'--';
+  ctx.fillStyle='rgba(15,23,42,.78)';rRect(ctx,6,6,120,30,6);ctx.fill();
+  ctx.strokeStyle='rgba(56,189,248,.4)';ctx.lineWidth=1;rRect(ctx,6,6,120,30,6);ctx.stroke();
+  ctx.fillStyle='#94a3b8';ctx.font='9px -apple-system,sans-serif';ctx.fillText('💧 Вода',12,17);ctx.fillText('💨 Ветер',12,29);
+  ctx.fillStyle='#38bdf8';ctx.font='bold 10px -apple-system,sans-serif';ctx.fillText(wt+'°C',60,17);
+  ctx.fillStyle='#f59e0b';ctx.fillText(wd+' м/с',60,29);
+  const tod=getTOD(f);
+  const icons={dawn:'🌅',morning:'🌤',day:'☀️',evening:'🌇',dusk:'🌆',night:'🌙'};
+  ctx.font='12px -apple-system,sans-serif';ctx.textAlign='right';
+  ctx.fillText(icons[tod]||'☀️',baseW-8,16);
+  ctx.textAlign='start';
+}
+
+function drawFightBar(){
+  const bx=70,by=42,bw=260,bh=18;
+  ctx.fillStyle='rgba(15,23,42,.92)';rRect(ctx,bx-6,by-6,bw+12,bh+34,6);ctx.fill();
+  ctx.strokeStyle='#38bdf8';ctx.lineWidth=1.5;rRect(ctx,bx-6,by-6,bw+12,bh+34,6);ctx.stroke();
+  ctx.fillStyle='rgba(239,68,68,.2)';ctx.fillRect(bx,by,bw*.4,bh);ctx.fillRect(bx+bw*.7,by,bw*.3,bh);
+  ctx.fillStyle='rgba(34,197,94,.3)';ctx.fillRect(bx+bw*.4,by,bw*.3,bh);
+  ctx.strokeStyle='rgba(34,197,94,.6)';ctx.setLineDash([2,2]);ctx.strokeRect(bx+bw*.4,by,bw*.3,bh);ctx.setLineDash([]);
+  const mx=bx+bw*(fightTension/100);
+  ctx.fillStyle=(fightTension>=40&&fightTension<=70)?'#22c55e':'#ef4444';
+  ctx.beginPath();ctx.arc(mx,by+bh/2,9,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(bx,by+bh+4,bw,5);
+  ctx.fillStyle='#22c55e';ctx.fillRect(bx,by+bh+4,bw*(fightProgress/100),5);
+  ctx.fillStyle='#fff';ctx.font='bold 10px -apple-system,sans-serif';ctx.textAlign='center';
+  ctx.fillText('⚔ ВЫВАЖИВАНИЕ '+Math.round(fightProgress)+'%',bx+bw/2,by-12);
+  ctx.textAlign='start';
+}
+
+function dCard(card,el){
+  const cw=155,ch=68,x=baseW-cw-5,y=5,fd=el>2800?Math.max(0,1-(el-2800)/700):1;
+  ctx.save();ctx.globalAlpha=fd;
+  ctx.fillStyle='rgba(15,23,42,.95)';ctx.strokeStyle='#fbbf24';ctx.lineWidth=2;rRect(ctx,x,y,cw,ch,8);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#fbbf24';ctx.font='bold 13px -apple-system,sans-serif';ctx.textAlign='center';ctx.fillText('🏆 ПОЙМАНА!',x+cw/2,y+16);
+  ctx.fillStyle='#f8fafc';ctx.font='bold 12px -apple-system,sans-serif';ctx.fillText(card.name,x+cw/2,y+33);
+  ctx.fillStyle='#22c55e';ctx.font='bold 12px -apple-system,sans-serif';ctx.fillText(card.weight.toFixed(2)+' кг',x+cw/2,y+49);
+  ctx.fillStyle='#94a3b8';ctx.font='10px -apple-system,sans-serif';ctx.fillText('≈ '+card.size+' см',x+cw/2,y+63);
+  ctx.textAlign='start';ctx.restore();
+}
+
+function frame(t){
+  if(!cvs.isConnected)return;
+  try{
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const dt=lastT?Math.min(t-lastT,64):16;lastT=t;
+    if(jg>0)jg=Math.max(0,jg-dt);
+    if(fightActive)updateFight(dt);
+    const W=baseW,H=baseH;
+    const f=getF();
+    animSchool();
+    if(f.season==='winter')dWinter(f,W,H,t,dt);else dSummer(f,W,H,t,dt);
+    dInfo(f);
+    if(fightActive)drawFightBar();
+    if(ccard){const el=Date.now()-ccard.t0;if(el>3500)ccard=null;else dCard(ccard,el)}
+  }catch(e){console.error('frame:',e)}
+}
+
+function tick(t){
+  rafId=null;
+  if(document.hidden)return;
+  frame(t);
+  rafId=requestAnimationFrame(tick);
+}
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&!rafId){lastT=0;rafId=requestAnimationFrame(tick)}
+});
+
+function startFight(fish){
+  sq++;emptyCast=false;
+  fightActive=true;fightTension=35;fightProgress=0;fightTarget=fish;fightStart=Date.now();
+  state='fight';btn.textContent='ДЕРЖИ!';btn.classList.add('fight');
+  stEl.textContent='⚔ Вываживание! Держи натяжение в зелёной зоне!';
+  sndFight();
+  vib([20,30,20]);
+}
+
+function updateFight(dt){
+  try{
+    const fish=fightTarget;if(!fish){endFight('slip');return}
+    const cfg=getFightCfg(fish.name);
+    const maxW=fish.weight[1];
+    const noise=Math.sin(Date.now()/200)*cfg.noise+Math.sin(Date.now()/73)*cfg.noise*.5;
+    if(cfg.jerk>0&&Math.random()<.01*cfg.jerk){
+      fightTension+=Math.random()*10-5;
+      vib(15);
+    }
+    if(fightHolding){fightTension+=dt*0.05}else{fightTension-=dt*0.025}
+    fightTension+=noise*dt*0.008;
+    fightTension=cl(fightTension,0,100);
+    const speed=cfg.speed*(maxW>=2?.5:1);
+    if(fightTension>=40&&fightTension<=70){fightProgress+=dt*0.001*speed}
+    else if(fightTension<20){fightProgress-=dt*0.001*speed*.6}
+    else if(fightTension>85){fightProgress-=dt*0.001*speed*.7}
+    fightProgress=cl(fightProgress,0,100);
+    if(fightProgress>=100){endFight('win')}
+    else if(fightTension<=0){endFight('break')}
+    else if(fightTension>=100){endFight('break')}
+    else if(Date.now()-fightStart>20000){endFight('slip')}
+  }catch(e){console.error('updateFight:',e);try{endFight('slip')}catch(e2){}}
+}
+
+function endFight(result){
+  try{
+    const fish=fightTarget;
+    fightActive=false;fightHolding=false;fightTarget=null;
+    state='idle';sq++;emptyCast=false;
+    tgt=null;cbl='';jb=0;jg=0;
+    clearTimeout(btm);btm=null;clearTimeout(mm);mm=null;
+    btn.classList.remove('bite');btn.classList.remove('fight');
+    btn.textContent='Забросить';
+    if(result==='win'&&fish){
+      let w=.5;
+      try{const[lo,hi]=fish.weight;w=lo+Math.random()*Math.max(0,hi-lo)}catch(e){}
+      st.c++;st.w+=w;uSt();
+      const big=w>=2;
+      try{log(`${big?'🏆':'✅'} ${fish.name} — ${w.toFixed(2)} кг`,big?'big':'')}catch(e){}
+      try{showCard(fish,w)}catch(e){console.error('showCard:',e)}
+      try{if(typeof window.recordCatch==='function')window.recordCatch(fish,w)}catch(e){console.error('recordCatch:',e)}
+      try{sndCatch()}catch(e){}
+      vib(60);
+      stEl.textContent=`✅ Есть! ${fish.name} — ${w.toFixed(2)} кг`;
+    }else if(result==='break'){
+      st.m++;uSt();
+      try{log('💥 Леска порвалась!','miss')}catch(e){}
+      try{sndMiss()}catch(e){}
+      vib([30,50,30]);
+      stEl.textContent='Леска порвалась!';
+    }else{
+      st.m++;uSt();
+      try{log('😞 Рыба сошла!','miss')}catch(e){}
+      try{sndMiss()}catch(e){}
+      vib(30);
+      stEl.textContent='Рыба сошла!';
+    }
+  }catch(e){console.error('endFight:',e)}
+}
+
+function schedB(w,ms,ah){
+  clearTimeout(btm);
+  btm=setTimeout(()=>{
+    if(ms!==sq||state!=='cast')return;
+    if(ah&&tgt&&tgt.chance<50&&Math.random()<.35){
+      state='hollow';stEl.textContent='🎣 Тычок! Рыба пробует...';btn.classList.add('bite');btn.textContent='Ждём...';sndPlop();vib(30);
+      mm=setTimeout(()=>{
+        if(ms!==sq||state!=='hollow')return;
+        if(Math.random()<.5){state='bite';btS=Date.now();btn.textContent='ПОДСЕКАЙ!';btn.classList.add('bite');stEl.textContent='🔥 ПОКЛЁВКА!';sndBite();vib([80,40,80]);
+          mm=setTimeout(()=>{if(ms!==sq||state!=='bite')return;st.m++;uSt();log('😞 Сход','miss');sndMiss();setI('Сход!')},2200);
+        }else{log('🐟 Рыба ушла после тычка.');setI('Пустая поклёвка')}
+      },1500);
+      return;
+    }
+    if(isWJ()&&jb===0&&tgt){
+      stEl.textContent='🐟 Рыба подошла — нужна игра!';
+      btm=setTimeout(()=>{if(ms!==sq||state!=='cast')return;setI('Рыба ушла — не было игры')},w*1.5);
+      return;
+    }
+    state='bite';btS=Date.now();btn.textContent='ПОДСЕКАЙ!';btn.classList.add('bite');stEl.textContent='🔥 ПОКЛЁВКА!';sndBite();vib([100,50,100]);
+    mm=setTimeout(()=>{if(ms!==sq||state!=='bite')return;st.m++;uSt();log('😞 Сход','miss');sndMiss();setI('Сход!')},2200);
+  },w);
+}
+
+function doCast(){
+  const f=readF(),tk=tkEl.value,bt=btEl.value;
+  cbl=btEl.options[btEl.selectedIndex].text;
+  const m=f.activeFish.filter(x=>x.chance>0&&x.tackle.includes(tk)&&x.bait.includes(bt)),ms=++sq;
+  state='cast';bx=HX;spR=5;spA=.9;jb=0;jg=0;ccard=null;emptyCast=false;
+  const wj=isWJ();
+  btn.textContent=wj?'⚡ Взмах':'Вымотать';
+  btn.classList.remove('bite');btn.classList.remove('fight');
+  sndPlop();vib(20);
+  if(!m.length){
+    stEl.textContent='⚠️ На эту снасть рыбы нет — смените снасть/наживку';
+    mm=setTimeout(()=>{if(ms!==sq)return;setI('Пустой заброс')},2000);
+    return;
+  }
+  tgt=pickW(m);makeSchool(tgt.chance);
+  const tackleLbl=tkEl.options[tkEl.selectedIndex].text;
+  if(tgt.chance<20&&Math.random()<.5){
+    emptyCast=true;
+    stEl.textContent=`${tackleLbl} + ${cbl} → Заброс... (ветер ${f.windSpeed})`;
+    mm=setTimeout(()=>{if(ms!==sq)return;setI('Ничего не клюнуло')},8000+Math.random()*12000);
+    return;
+  }
+  stEl.textContent=wj?`${tackleLbl} + ${cbl} → Играем блесной... (ветер ${f.windSpeed})`:`${tackleLbl} + ${cbl} → Ждём поклёвку... (ветер ${f.windSpeed})`;
+  schedB(waitT(tgt.chance),ms,true);
+}
+
+function doJig(){
+  if(state!=='cast'||!tgt)return;
+  jg=300;jb++;
+  const ms=sq,b=waitT(tgt.chance),r=Math.max(2000,Math.round(b*Math.pow(.85,jb)));
+  stEl.textContent=`⚡ Взмах! (${jb})`;sndFight();schedB(r,ms,false);
+}
+
+function doHook(){
+  const f=tgt;if(!f)return;
+  clearTimeout(mm);
+  const maxW=f.weight[1];
+  if(maxW>=1.0){startFight(f);return}
+  const w=f.weight[0]+Math.random()*Math.max(0,f.weight[1]-f.weight[0]);
+  st.c++;st.w+=w;uSt();
+  const lb=cbl||btEl.options[btEl.selectedIndex]?.text||'—',big=w>=2;
+  log(`${big?'🏆':'✅'} ${f.name} — ${w.toFixed(2)} кг (${lb})`,big?'big':'');
+  showCard(f,w);
+  try{if(typeof window.recordCatch==='function')window.recordCatch(f,w)}catch(e){console.error(e)}
+  sndCatch();vib(60);
+  setI(`✅ Есть! ${f.name} — ${w.toFixed(2)} кг`);
+}
+
+function applyLock(){
+  const f=getF(),iw=f.season==='winter';
+  [...tkEl.options].forEach(o=>{o.disabled=iw&&o.value!=='winter'});
+  if(iw&&tkEl.value!=='winter')tkEl.value='winter';
+  [...btEl.options].forEach(o=>{o.disabled=iw&&o.value==='lure'});
+  if(iw&&btEl.value==='lure')btEl.value='vib';
+}
+
+window.__gameChange=()=>{
+  if(state!=='idle'){fightActive=false;fightHolding=false;fightTarget=null;emptyCast=false;setI('Прогноз обновился')}
+  applyLock();
+  makeSchool(50);
+};
+
+btn.onclick=()=>{
+  if(state==='fight')return;
+  if(state==='idle')doCast();
+  else if(state==='bite')doHook();
+  else if(state==='hollow'){clearTimeout(mm);st.m++;uSt();log('💨 Рано — рыба испугалась','miss');sndMiss();setI('Рано! Рыба ушла')}
+  else if(state==='cast'&&isWJ())doJig();
+  else setI('Снасть вымотана');
+};
+btn.addEventListener('pointerdown',e=>{if(state==='fight'){fightHolding=true;e.preventDefault()}});
+btn.addEventListener('pointerup',()=>{if(state==='fight'){fightHolding=false}});
+btn.addEventListener('pointercancel',()=>{if(state==='fight'){fightHolding=false}});
+btn.addEventListener('pointerleave',()=>{if(state==='fight'){fightHolding=false}});
+
+const oc=()=>{if(state!=='idle'&&state!=='fight')setI('Сменили снаряжение — перезабросьте')};
+tkEl.onchange=oc;btEl.onchange=oc;
+btEl.addEventListener('change',()=>{
+  try{
+    const f=readF();
+    const matches=f.activeFish.filter(x=>x.bait.includes(btEl.value)&&x.tackle.includes(tkEl.value)&&x.chance>0).map(x=>x.name);
+    if(matches.length&&state==='idle')stEl.textContent='Подходящая рыба: '+matches.slice(0,3).join(', ')+(matches.length>3?'…':'');
+  }catch(e){}
+});
+
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'&&!e.repeat){
+    if(state==='fight'){fightHolding=true;e.preventDefault()}
+    else if(root.offsetParent!==null){e.preventDefault();btn.click()}
+  }
+});
+document.addEventListener('keyup',e=>{if(e.code==='Space'&&state==='fight'){fightHolding=false}});
+
+const shareBtn=document.getElementById('share-btn');
+if(shareBtn)shareBtn.onclick=()=>{
+  const loc=document.getElementById('loc-title')?.textContent||'водоём';
+  const wt=document.getElementById('w-sun-water')?.textContent||'';
+  const wind=document.getElementById('w-wind')?.textContent||'';
+  const txt=`🎣 КлёвПрогноз\n📍 ${loc}\n🌡 ${wt}\n💨 ${wind}\n🏆 Улов: ${st.c} рыб, ${st.w.toFixed(1)} кг, ${st.m} сходов`;
+  if(navigator.clipboard)navigator.clipboard.writeText(txt).then(()=>alert('📋 Скопировано в буфер!'));
+  else alert(txt);
+};
+
+const trophyBtn=document.getElementById('btn-trophy');
+if(trophyBtn)trophyBtn.onclick=async()=>{
+  try{
+    const d=JSON.parse(localStorage.getItem('klew_diary_v1')||'null')||{records:{}};
+    const names=Object.keys(d.records||{});
+    if(!names.length){alert('Сначала поймай рыбу!');return}
+    let best=null,bestW=0;
+    names.forEach(n=>{if(d.records[n].max>bestW){bestW=d.records[n].max;best=n}});
+    if(!best){alert('Нет трофеев');return}
+    const cw=400,ch=300,c=document.createElement('canvas');
+    c.width=cw;c.height=ch;const g=c.getContext('2d');
+    const grad=g.createLinearGradient(0,0,0,ch);
+    grad.addColorStop(0,'#0f172a');grad.addColorStop(1,'#1e293b');
+    g.fillStyle=grad;g.fillRect(0,0,cw,ch);
+    g.strokeStyle='#fbbf24';g.lineWidth=3;g.strokeRect(10,10,cw-20,ch-20);
+    g.fillStyle='#fbbf24';g.font='bold 22px -apple-system,sans-serif';g.textAlign='center';
+    g.fillText('🏆 ТРОФЕЙ',cw/2,45);
+    const[bc,bl,fc]=fCol(best);const sz=50,fx=cw/2,fy=130;
+    g.fillStyle=fc;g.beginPath();g.moveTo(fx+sz*.6,fy);g.lineTo(fx+sz*1.05,fy-sz*.35);g.lineTo(fx+sz*1.05,fy+sz*.35);g.closePath();g.fill();
+    g.fillStyle=bc;g.beginPath();g.ellipse(fx,fy,sz,sz*.4,0,0,Math.PI*2);g.fill();
+    g.fillStyle=bl;g.beginPath();g.ellipse(fx,fy+sz*.15,sz*.7,sz*.2,0,0,Math.PI*2);g.fill();
+    g.fillStyle=fc;g.beginPath();g.moveTo(fx-sz*.1,fy-sz*.35);g.lineTo(fx+sz*.2,fy-sz*.65);g.lineTo(fx+sz*.3,fy-sz*.35);g.closePath();g.fill();
+    g.fillStyle='#fff';g.beginPath();g.arc(fx-sz*.5,fy-sz*.1,sz*.12,0,Math.PI*2);g.fill();
+    g.fillStyle='#000';g.beginPath();g.arc(fx-sz*.52,fy-sz*.1,sz*.06,0,Math.PI*2);g.fill();
+    g.fillStyle='#fff';g.font='bold 20px -apple-system,sans-serif';g.fillText(best,cw/2,205);
+    g.fillStyle='#22c55e';g.font='bold 28px -apple-system,sans-serif';g.fillText(bestW.toFixed(2)+' кг',cw/2,240);
+    g.fillStyle='#94a3b8';g.font='12px -apple-system,sans-serif';
+    const place=document.getElementById('loc-title')?.textContent||'—';
+    const angler=(d.angler||'Рыболов');
+    g.fillText(`${place} • ${new Date().toLocaleDateString('ru')} • ${d.totalCaught||0} рыб всего`,cw/2,260);
+    g.fillText(`Рыболов: ${angler}`,cw/2,278);
+    g.fillStyle='rgba(56,189,248,.6)';g.font='10px -apple-system,sans-serif';g.textAlign='right';
+    g.fillText('КлёвПрогноз',cw-20,ch-20);
+    const blob=await new Promise(res=>c.toBlob(res,'image/png'));
+    const fName=`trophy-${best}.png`;
+    if(navigator.canShare&&navigator.share){
+      try{
+        const file=new File([blob],fName,{type:'image/png'});
+        if(navigator.canShare({files:[file]})){
+          await navigator.share({files:[file],title:'КлёвПрогноз',text:`Мой трофей: ${best} ${bestW.toFixed(2)} кг`});
+          return;
+        }
+      }catch(e){if(e.name==='AbortError')return}
+    }
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download=fName;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(e){console.error('trophy:',e);alert('Ошибка создания трофея')}
+};
+
+uSt();
+applyLock();
+makeSchool(50);
+rafId=requestAnimationFrame(tick);
+})();
 </script>
 </body>
 </html>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
